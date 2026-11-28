@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import MagneticBookButton from "@/components/home/MagneticBookButton";
 import MacroHairStrand from "@/components/home/MacroHairStrand";
+import OrbitalFrameSequence from "@/components/home/OrbitalFrameSequence";
 import SalonDoor from "@/components/home/SalonDoor";
 import { salon } from "@/lib/config";
 
@@ -19,17 +20,14 @@ type InfiniteScrollJourneyProps = {
 };
 
 /**
- * Un singur asset 180° (turntable video) — fără crossfade pe frame-uri.
- * Înlocuiește `ORBITAL_180.src` cu un clip real din salon când ai unul.
+ * Orbită 180° din multe cadre JPG (scroll scrub).
+ * Cadrele: /public/images/orbital-frames/frame-001…048.jpg
  */
 export const ORBITAL_180 = {
-  src: "/images/orbital-180.mp4",
-  poster: "/images/orbital-semi.jpg",
-  /** Același unghi ca startul clipului — nu „spate” sub video (părea inversat pe mobil). */
-  fallback: "/images/orbital-semi.jpg",
-  /** Interval unde rulează clipul + camera orbitală */
-  scrubFrom: 0.18,
-  scrubTo: 0.52,
+  poster: "/images/orbital-frames/frame-001.jpg",
+  /** Interval de scroll unde treci prin toate cadrele (down = înainte, up = înapoi) */
+  scrubFrom: 0.17,
+  scrubTo: 0.55,
 } as const;
 
 const gpu = { willChange: "transform, opacity" } as const;
@@ -81,10 +79,7 @@ export default function InfiniteScrollJourney({
   onSkipToServices,
 }: InfiniteScrollJourneyProps) {
   const containerRef = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const orbitalPlaying = useRef(false);
   const [progressPct, setProgressPct] = useState(0);
-  const [videoReady, setVideoReady] = useState(false);
   const compact = useIsCompact();
   const compactRef = useRef(compact);
   compactRef.current = compact;
@@ -94,83 +89,26 @@ export default function InfiniteScrollJourney({
     offset: ["start start", "end end"],
   });
 
-  /** Spring cinematografic — doar pentru cameră / opacity (nu pentru seek video). */
+  /** Spring — poziție de scroll → cadru (down/up = înainte/înapoi în secvență). */
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 90,
-    damping: 28,
-    mass: 0.45,
+    stiffness: 110,
+    damping: 30,
+    mass: 0.4,
     restDelta: 0.0001,
     restSpeed: 0.0001,
   });
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const markReady = () => {
-      if (video.readyState >= 2) setVideoReady(true);
-    };
-
-    video.setAttribute("playsinline", "true");
-    video.setAttribute("webkit-playsinline", "true");
-    video.muted = true;
-    video.playsInline = true;
-    video.preload = "auto";
-    video.loop = true;
-    video.playbackRate = 1;
-
-    // Unlock decode pe iOS
-    const kick = video.play();
-    if (kick) {
-      kick
-        .then(() => {
-          video.pause();
-          video.currentTime = 0;
-          markReady();
-        })
-        .catch(() => markReady());
-    }
-
-    video.addEventListener("loadeddata", markReady);
-    video.addEventListener("canplay", markReady);
-    return () => {
-      video.removeEventListener("loadeddata", markReady);
-      video.removeEventListener("canplay", markReady);
-    };
-  }, []);
-
-  /**
-   * Clip real: pe mobil/desktop redăm video-ul normal (1x, loop) în actul orbital.
-   * Fără seek / playbackRate legat de scroll — pe iOS astea inversau și decalau cadrele.
-   * Scroll-ul mișcă doar camera 3D.
-   */
   useMotionValueEvent(smooth, "change", (v) => {
     setProgressPct(Math.round(v * 100));
+  });
 
-    const video = videoRef.current;
-    if (!video || !videoReady) return;
-
-    const inOrbital = v >= 0.16 && v <= 0.7;
-
-    if (inOrbital && !orbitalPlaying.current) {
-      orbitalPlaying.current = true;
-      video.playbackRate = 1;
-      try {
-        if (video.currentTime > 0.3) video.currentTime = 0;
-      } catch {
-        /* ignore */
-      }
-      const p = video.play();
-      if (p) p.catch(() => {});
-    } else if (!inOrbital && orbitalPlaying.current) {
-      orbitalPlaying.current = false;
-      video.pause();
-      try {
-        video.currentTime = 0;
-      } catch {
-        /* ignore */
-      }
-    }
+  /** 0→1 pe durata actului orbital — alimentează secvența de poze. */
+  const frameProgress = useTransform(smooth, (v) => {
+    const from = ORBITAL_180.scrubFrom;
+    const to = ORBITAL_180.scrubTo;
+    if (v <= from) return 0;
+    if (v >= to) return 1;
+    return (v - from) / (to - from);
   });
 
   /* ── Act 1 · Door 0% → 22% ─────────────────────────────── */
@@ -191,9 +129,9 @@ export default function InfiniteScrollJourney({
     [0.12, 0.18, 0.66, 0.78],
     [0, 1, 1, 0],
   );
-  /** Cameră ușoară pe mobil (rotație mare părea „inversată”); pe desktop mai expresivă. */
+  /** Cameră discretă — rotația reală e în cadrele foto, nu pe video reverse. */
   const orbitalRotateY = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 6 : 16;
+    const amp = compactRef.current ? 3 : 7;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
     if (v <= from) return -amp;
@@ -203,7 +141,7 @@ export default function InfiniteScrollJourney({
     return -amp + eased * (amp * 2);
   });
   const orbitalX = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 4 : 12;
+    const amp = compactRef.current ? 2 : 6;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
     if (v <= from) return -amp;
@@ -217,7 +155,7 @@ export default function InfiniteScrollJourney({
     const to = ORBITAL_180.scrubTo;
     if (v <= from || v >= to) return 0;
     const t = (v - from) / (to - from);
-    return Math.sin(t * Math.PI) * (compactRef.current ? -4 : -8);
+    return Math.sin(t * Math.PI) * (compactRef.current ? -3 : -5);
   });
   const orbitalTitleOpacity = useTransform(
     smooth,
@@ -367,34 +305,7 @@ export default function InfiniteScrollJourney({
               ...gpu,
             }}
           >
-            {/* Fallback stil — rămâne vizibil dacă video-ul eșuează pe iOS */}
-            <img
-              src={ORBITAL_180.fallback}
-              alt=""
-              draggable={false}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <video
-              ref={videoRef}
-              src={ORBITAL_180.src}
-              poster={ORBITAL_180.poster}
-              muted
-              playsInline
-              preload="auto"
-              disablePictureInPicture
-              controls={false}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
-                videoReady ? "opacity-100" : "opacity-0"
-              }`}
-              aria-label="Orbită 180° pe model balayage"
-            />
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  "linear-gradient(180deg, rgba(13,11,10,0.1) 0%, transparent 32%, transparent 72%, rgba(13,11,10,0.4) 100%)",
-              }}
-            />
+            <OrbitalFrameSequence progress={frameProgress} />
           </motion.div>
 
           <motion.p

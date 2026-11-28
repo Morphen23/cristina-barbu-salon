@@ -39,9 +39,9 @@ export default function RootLayout({
   return (
     <html
       lang="ro"
-      className={`${display.variable} ${sans.variable} h-full overflow-x-hidden`}
+      className={`${display.variable} ${sans.variable} h-full overflow-x-clip`}
     >
-      <body className="flex min-h-full w-full max-w-[100vw] flex-col overflow-x-hidden font-sans antialiased pb-[env(safe-area-inset-bottom)]">
+      <body className="flex min-h-full w-full max-w-[100vw] flex-col overflow-x-clip font-sans antialiased pb-[env(safe-area-inset-bottom)]">
         {children}
       </body>
     </html>

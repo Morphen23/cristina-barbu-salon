@@ -9,6 +9,7 @@ import {
 import { useRef } from "react";
 import { salon } from "@/lib/config";
 import SalonDoor from "@/components/home/SalonDoor";
+import SalonInteriorBackdrop from "@/components/home/SalonInteriorBackdrop";
 
 type CinematicDoorHeroProps = {
   onSkipToBooking: () => void;
@@ -23,44 +24,57 @@ export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHero
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 90,
-    damping: 28,
+    stiffness: 120,
+    damping: 24,
     restDelta: 0.001,
   });
 
-  const doorRotate = useTransform(smooth, [0, 0.45], [0, -85]);
-  const doorOpacity = useTransform(smooth, [0.42, 0.85], [1, 0]);
-  const cameraScale = useTransform(smooth, [0.45, 0.85], [1, 7]);
-  const interiorOpacity = useTransform(smooth, [0.38, 0.72], [0.15, 1]);
-  const heroCopyOpacity = useTransform(smooth, [0, 0.32], [1, 0]);
-  const vignette = useTransform(smooth, [0.5, 0.9], [0.55, 0]);
+  const doorRotate = useTransform(smooth, [0, 0.4], [0, -105]);
+  const doorFrameScale = useTransform(smooth, [0.35, 0.85], [1, 9]);
+  const doorOpacity = useTransform(smooth, [0.7, 0.85], [1, 0]);
+  const interiorScale = useTransform(smooth, [0, 0.4, 0.85], [0.85, 0.92, 1]);
+  const interiorOpacity = useTransform(smooth, [0, 0.2, 0.55], [0.2, 0.55, 1]);
+  const heroCopyOpacity = useTransform(smooth, [0, 0.28], [1, 0]);
+  const vignette = useTransform(smooth, [0.45, 0.88], [0.65, 0]);
 
   return (
     <section
       ref={containerRef}
-      className="cinematic-door-root relative h-[260vh] bg-espresso"
+      className="cinematic-door-root relative z-0 h-[300vh] w-full bg-espresso"
       aria-label="Deschidere cinematică STRW Studio"
     >
-      <div className="sticky top-0 h-screen overflow-hidden bg-espresso">
-        {/* Lumea din interior — ivory, dezvăluită prin zoom */}
+      <div className="sticky top-0 left-0 h-screen w-full overflow-hidden bg-espresso">
+        {/* Strat 1 — interior salon, dezvăluit în spatele ușii */}
         <motion.div
-          className="absolute inset-0 z-0 flex items-center justify-center bg-ivory"
-          style={{ scale: cameraScale, opacity: interiorOpacity }}
+          className="absolute inset-0 z-10 flex items-center justify-center"
+          style={{
+            scale: interiorScale,
+            opacity: interiorOpacity,
+            transformOrigin: "50% 50%",
+          }}
         >
-          <div className="pointer-events-none flex flex-col items-center px-6 text-center">
-            <p className="text-[0.65rem] uppercase tracking-[0.38em] text-champagne">
+          <SalonInteriorBackdrop />
+          <div className="relative z-10 mx-auto max-w-3xl px-6 text-center">
+            <p className="text-[0.62rem] uppercase tracking-[0.42em] text-champagne/90">
               STRW Studio
             </p>
-            <p className="mt-4 font-display text-3xl text-espresso sm:text-4xl md:text-5xl">
-              Patru semnături. Un singur stil.
+            <h2 className="mt-5 font-display text-[clamp(1.75rem,5vw,3.25rem)] leading-[1.08] text-espresso">
+              STRW Studio · Hair Artistry &amp; Balayage
+            </h2>
+            <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-espresso/60 sm:text-base">
+              Lumină caldă, nuanțe naturale, atelier editorial de color.
             </p>
           </div>
         </motion.div>
 
-        {/* Scenă ușă */}
+        {/* Strat 2 — ușă 3D + zoom prin cadru */}
         <motion.div
           className="absolute inset-0 z-20 flex items-center justify-center [perspective:1400px]"
-          style={{ opacity: doorOpacity }}
+          style={{
+            scale: doorFrameScale,
+            opacity: doorOpacity,
+            transformOrigin: "50% 50%",
+          }}
         >
           <motion.div
             className="relative [transform-style:preserve-3d]"
@@ -74,14 +88,13 @@ export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHero
         </motion.div>
 
         <motion.div
-          className="pointer-events-none absolute inset-0 z-30 bg-[radial-gradient(ellipse_at_center,transparent_20%,#14110F_78%)]"
+          className="pointer-events-none absolute inset-0 z-[25] bg-[radial-gradient(ellipse_at_center,transparent_18%,#14110F_80%)]"
           style={{ opacity: vignette }}
           aria-hidden
         />
 
-        {/* Copy hero */}
         <motion.div
-          className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 px-6 pb-8 text-center sm:bottom-12"
+          className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[30] px-6 pb-8 text-center sm:bottom-12"
           style={{ opacity: heroCopyOpacity }}
         >
           <p className="text-[0.6rem] uppercase tracking-[0.32em] text-champagne/90">

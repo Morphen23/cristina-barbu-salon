@@ -118,7 +118,7 @@
 }
 
 html {
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -463,9 +463,30 @@ h4 {
   border-color: var(--ivory);
 }
 
+@keyframes door-particle-float {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-12px) scale(1.15);
+  }
+}
+
+.door-light-particle {
+  animation: door-particle-float 5.5s var(--ease-soft) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cinematic-door-root * {
     animation: none !important;
     transition: none !important;
+  }
+
+  .door-light-particle {
+    animation: none;
+    opacity: 0.5;
   }
 }

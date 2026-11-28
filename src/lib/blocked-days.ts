@@ -6,6 +6,10 @@ import {
   writeBlobBlockedDays,
 } from "./blob-storage";
 import { getDataDir } from "./data-dir";
+import {
+  logStorageFallback,
+  normalizeDateKey,
+} from "./storage-backend";
 import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase-server";
 
 export type BlockedDay = {
@@ -25,7 +29,7 @@ const BLOCKED_FILE = path.join(DATA_DIR, "blocked-days.json");
 
 function rowToBlockedDay(row: BlockedDayRow): BlockedDay {
   return {
-    date: row.date,
+    date: normalizeDateKey(row.date),
     reason: row.reason ?? undefined,
     createdAt: row.created_at,
   };
@@ -68,13 +72,17 @@ async function saveAllToStore(days: BlockedDay[]): Promise<void> {
 
 export async function getAllBlockedDays(): Promise<BlockedDay[]> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabaseAdmin()
-      .from("blocked_days")
-      .select("*")
-      .order("date", { ascending: true });
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from("blocked_days")
+        .select("*")
+        .order("date", { ascending: true });
 
-    if (error) throw error;
-    return (data as BlockedDayRow[]).map(rowToBlockedDay);
+      if (error) throw error;
+      return (data ?? []).map((row) => rowToBlockedDay(row as BlockedDayRow));
+    } catch (error) {
+      logStorageFallback("blocked_days", error);
+    }
   }
 
   const all = await getAllFromStore();
@@ -96,14 +104,18 @@ export async function blockDay(
   reason?: string,
 ): Promise<BlockedDay> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabaseAdmin()
-      .from("blocked_days")
-      .upsert({ date, reason: reason ?? null })
-      .select("*")
-      .single();
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from("blocked_days")
+        .upsert({ date, reason: reason ?? null })
+        .select("*")
+        .single();
 
-    if (error) throw error;
-    return rowToBlockedDay(data as BlockedDayRow);
+      if (error) throw error;
+      return rowToBlockedDay(data as BlockedDayRow);
+    } catch (error) {
+      logStorageFallback("blockDay", error);
+    }
   }
 
   const all = await getAllFromStore();
@@ -126,13 +138,17 @@ export async function blockDay(
 
 export async function unblockDay(date: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
-    const { error, count } = await getSupabaseAdmin()
-      .from("blocked_days")
-      .delete({ count: "exact" })
-      .eq("date", date);
+    try {
+      const { error, count } = await getSupabaseAdmin()
+        .from("blocked_days")
+        .delete({ count: "exact" })
+        .eq("date", date);
 
-    if (error) throw error;
-    return (count ?? 0) > 0;
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    } catch (error) {
+      logStorageFallback("unblockDay", error);
+    }
   }
 
   const all = await getAllFromStore();

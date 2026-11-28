@@ -1,5 +1,6 @@
 "use client";
 
+import CostCalculator from "@/components/admin/CostCalculator";
 import { formatDuration, hairLengthLabels } from "@/lib/balayage";
 import type { Booking } from "@/lib/bookings";
 import type { BlockedDay } from "@/lib/blocked-days";
@@ -7,7 +8,7 @@ import { getServiceById } from "@/lib/config";
 import { getBookableDates, toDateKey } from "@/lib/slots";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-type Tab = "bookings" | "calendar";
+type Tab = "bookings" | "calendar" | "calculator";
 
 const RO_MONTHS = [
   "Ian", "Feb", "Mar", "Apr", "Mai", "Iun",
@@ -306,7 +307,7 @@ export default function AdminApp() {
             Panou administrare
           </p>
           <h1 className="mt-2 font-display text-2xl text-foreground sm:text-3xl">
-            Rezervări & calendar
+            Panou administrare
           </h1>
         </div>
         <button
@@ -341,6 +342,17 @@ export default function AdminApp() {
         >
           Zile blocate ({blockedDays.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("calculator")}
+          className={`px-4 py-3 text-sm ${
+            tab === "calculator"
+              ? "border-b-2 border-foreground font-medium text-foreground"
+              : "text-muted"
+          }`}
+        >
+          Calculator cost
+        </button>
       </div>
 
       {actionError && (
@@ -354,8 +366,10 @@ export default function AdminApp() {
         </p>
       )}
 
-      {loading ? (
+      {loading && tab !== "calculator" ? (
         <p className="mt-8 text-sm text-muted">Se încarcă...</p>
+      ) : tab === "calculator" ? (
+        <CostCalculator />
       ) : tab === "bookings" ? (
         <div className="mt-8 space-y-8">
           {bookings.length === 0 ? (

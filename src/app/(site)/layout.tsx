@@ -1,5 +1,5 @@
+import ConditionalFooter from "@/components/ConditionalFooter";
 import Header from "@/components/Header";
-import Footer from "@/components/Footer";
 
 export default function SiteLayout({
   children,
@@ -7,10 +7,10 @@ export default function SiteLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
+    <div className="site-shell flex min-h-full flex-1 flex-col">
       <Header />
       <main className="w-full min-w-0 flex-1">{children}</main>
-      <Footer />
-    </>
+      <ConditionalFooter />
+    </div>
   );
 }

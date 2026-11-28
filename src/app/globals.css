@@ -1,28 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f6f3;
-  --background-subtle: #f2efe9;
-  --foreground: #2e2c28;
-  --surface: rgba(255, 251, 245, 0.65);
-  --border: rgba(46, 44, 40, 0.09);
-  --border-strong: rgba(46, 44, 40, 0.14);
-  --muted: #7a756d;
-  --accent: #8f8578;
-  --accent-soft: rgba(143, 133, 120, 0.12);
-  --glass-bg: rgba(255, 252, 247, 0.58);
-  --glass-border: rgba(255, 255, 255, 0.72);
-  --shadow-whisper: 0 1px 2px rgba(46, 44, 40, 0.03),
-    0 8px 32px rgba(46, 44, 40, 0.04);
-  --shadow-lift: 0 2px 4px rgba(46, 44, 40, 0.04),
-    0 16px 48px rgba(46, 44, 40, 0.06);
+  --ivory: #faf7f2;
+  --espresso: #14110f;
+  --champagne: #c8a97e;
+  --background: var(--ivory);
+  --background-subtle: #f3ede4;
+  --foreground: var(--espresso);
+  --surface: rgba(255, 253, 249, 0.92);
+  --border: rgba(20, 17, 15, 0.1);
+  --border-strong: rgba(20, 17, 15, 0.22);
+  --muted: rgba(20, 17, 15, 0.55);
+  --accent: var(--champagne);
+  --accent-soft: rgba(200, 169, 126, 0.14);
+  --glass-bg: rgba(255, 253, 249, 0.78);
+  --glass-border: rgba(20, 17, 15, 0.1);
+  --shadow-whisper: 0 1px 2px rgba(20, 17, 15, 0.06),
+    0 8px 32px rgba(20, 17, 15, 0.06);
+  --shadow-lift: 0 2px 4px rgba(20, 17, 15, 0.08),
+    0 16px 48px rgba(20, 17, 15, 0.1),
+    0 0 0 1px rgba(200, 169, 126, 0.2);
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --duration-page: 0.55s;
   --duration-float: 0.75s;
   --duration-hover: 0.5s;
+  --font-sans: var(--font-sans-ui);
+  --font-display: var(--font-display-serif);
 }
 
 @theme inline {
+  --color-ivory: var(--ivory);
+  --color-espresso: var(--espresso);
+  --color-champagne: var(--champagne);
   --color-background: var(--background);
   --color-background-subtle: var(--background-subtle);
   --color-foreground: var(--foreground);
@@ -32,8 +41,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: var(--font-lato);
-  --font-display: var(--font-cormorant);
+  --font-sans: var(--font-sans-ui);
+  --font-display: var(--font-display-serif);
 }
 
 @keyframes soft-fade-in {
@@ -48,7 +57,18 @@
 @keyframes float-up {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -58,6 +78,20 @@
 
 .page-transition {
   animation: soft-fade-in var(--duration-page) var(--ease-soft) both;
+}
+
+.animate-fade-up {
+  animation: fade-up 0.7s var(--ease-soft) both;
+}
+
+.animate-delay-1 {
+  animation-delay: 0.08s;
+}
+.animate-delay-2 {
+  animation-delay: 0.16s;
+}
+.animate-delay-3 {
+  animation-delay: 0.24s;
 }
 
 .booking-reveal {
@@ -89,20 +123,115 @@ html {
 }
 
 body {
-  background: linear-gradient(180deg, #faf9f7 0%, var(--background) 40%, #f3f0ea 100%);
-  background-attachment: fixed;
+  position: relative;
+  background: var(--ivory);
   color: var(--foreground);
-  font-family: var(--font-lato), system-ui, sans-serif;
+  font-family: var(--font-sans-ui), system-ui, sans-serif;
   font-weight: 400;
-  letter-spacing: 0.012em;
-  line-height: 1.75;
+  letter-spacing: 0.01em;
+  line-height: 1.7;
   min-width: 0;
+}
+
+body::before {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+  radial-gradient(
+    ellipse 55% 35% at 12% 0%,
+    rgba(200, 169, 126, 0.12),
+    transparent 55%
+  ),
+  radial-gradient(
+    ellipse 40% 30% at 92% 80%,
+    rgba(20, 17, 15, 0.04),
+    transparent 50%
+  );
+}
+
+body::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.hero-scrim {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 12, 18, 0.55) 0%,
+    rgba(8, 12, 18, 0.72) 45%,
+    rgba(8, 12, 18, 0.94) 100%
+  );
 }
 
 body.mobile-menu-open header,
 body.mobile-menu-open main,
 body.mobile-menu-open footer {
   visibility: hidden;
+}
+
+.site-shell {
+  position: relative;
+  z-index: 1;
+}
+
+.gold-rule {
+  height: 1px;
+  width: 100%;
+  max-width: 12rem;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(212, 131, 74, 0.45) 15%,
+    rgba(212, 131, 74, 0.85) 50%,
+    rgba(212, 131, 74, 0.45) 85%,
+    transparent
+  );
+}
+
+.gold-rule-wide {
+  max-width: none;
+}
+
+.elegant-note {
+  color: var(--accent);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+.ornament {
+  align-items: center;
+  color: rgba(212, 131, 74, 0.55);
+  display: flex;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 0.7rem;
+  gap: 0.85rem;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+}
+
+.ornament::before,
+.ornament::after {
+  background: linear-gradient(90deg, transparent, rgba(212, 131, 74, 0.4));
+  content: "";
+  flex: 1;
+  height: 1px;
+  max-width: 4rem;
+}
+
+.ornament::after {
+  background: linear-gradient(90deg, rgba(212, 131, 74, 0.4), transparent);
 }
 
 input,
@@ -125,22 +254,22 @@ h1,
 h2,
 h3,
 h4 {
-  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
-  font-weight: 500;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
   letter-spacing: 0.02em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .font-display {
-  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
-  font-weight: 500;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-whisper);
 }
@@ -150,48 +279,50 @@ h4 {
     transform var(--duration-hover) var(--ease-soft),
     filter var(--duration-hover) var(--ease-soft),
     box-shadow var(--duration-hover) var(--ease-soft),
-    background var(--duration-hover) var(--ease-soft);
+    background var(--duration-hover) var(--ease-soft),
+    border-color var(--duration-hover) var(--ease-soft);
   transform-origin: center;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .glass-card-interactive:hover:not(:disabled) {
     transform: scale(1.012);
-    filter: brightness(1.02);
+    filter: brightness(1.06);
     box-shadow: var(--shadow-lift);
+    border-color: rgba(212, 131, 74, 0.28);
   }
 
   .glass-card-interactive:active:not(:disabled) {
     transform: scale(1.006);
-    filter: brightness(0.99);
+    filter: brightness(0.98);
   }
 
   .glass-slot-interactive:hover:not(:disabled):not(.glass-slot-selected) {
     transform: scale(1.015);
-    filter: brightness(1.025);
-    background: rgba(255, 253, 249, 0.78);
+    filter: brightness(1.08);
+    background: rgba(22, 28, 36, 0.88);
     box-shadow: var(--shadow-whisper);
-    border-color: rgba(143, 133, 120, 0.18);
+    border-color: rgba(212, 131, 74, 0.28);
   }
 
   .glass-slot-interactive:active:not(:disabled):not(.glass-slot-selected) {
     transform: scale(1.008);
-    filter: brightness(0.985);
+    filter: brightness(0.96);
   }
 
   .glass-slot-selected.glass-slot-interactive:hover:not(:disabled) {
     transform: scale(1.01);
-    filter: brightness(1.015);
+    filter: brightness(1.05);
   }
 
   .btn-premium:hover:not(:disabled) {
     transform: scale(1.018);
-    filter: brightness(1.06);
+    filter: brightness(1.08);
   }
 
   .btn-premium:active:not(:disabled) {
     transform: scale(1.008);
-    filter: brightness(0.97);
+    filter: brightness(0.94);
   }
 }
 
@@ -204,11 +335,11 @@ h4 {
 }
 
 .glass-slot {
-  background: rgba(255, 253, 249, 0.52);
+  background: rgba(14, 18, 24, 0.65);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: 0 1px 2px rgba(46, 44, 40, 0.025);
+  border: 1px solid rgba(232, 238, 244, 0.1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .glass-slot-interactive {
@@ -222,20 +353,21 @@ h4 {
 }
 
 .glass-slot-selected {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(24, 30, 38, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(143, 133, 120, 0.35);
+  border: 1px solid rgba(212, 131, 74, 0.45);
   box-shadow: var(--shadow-lift);
   color: var(--foreground);
 }
 
 .glass-slot-occupied {
-  background: rgba(242, 239, 233, 0.45);
+  background: rgba(10, 14, 18, 0.55);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(46, 44, 40, 0.06);
+  border: 1px solid rgba(232, 238, 244, 0.06);
   box-shadow: none;
+  color: rgba(232, 238, 244, 0.35);
 }
 
 .btn-premium {
@@ -279,6 +411,7 @@ h4 {
 @media (prefers-reduced-motion: reduce) {
   .page-transition,
   .booking-reveal,
+  .animate-fade-up,
   .step-enter-forward,
   .step-enter-back {
     animation: none;
@@ -299,6 +432,40 @@ h4 {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--espresso);
 }
 
+[data-booking-theme="luxury"] .glass-card,
+[data-booking-theme="luxury"] .glass-slot {
+  background: rgba(250, 247, 242, 0.08);
+  border-color: rgba(250, 247, 242, 0.14);
+  color: var(--ivory);
+}
+
+[data-booking-theme="luxury"] .glass-slot-selected {
+  background: rgba(250, 247, 242, 0.14);
+  border-color: rgba(200, 169, 126, 0.55);
+  color: var(--ivory);
+}
+
+[data-booking-theme="luxury"] .text-muted,
+[data-booking-theme="luxury"] .text-foreground {
+  color: color-mix(in srgb, var(--ivory) 78%, transparent);
+}
+
+[data-booking-theme="luxury"] .glass-slot-occupied {
+  background: rgba(0, 0, 0, 0.2);
+  color: rgba(250, 247, 242, 0.35);
+}
+
+[data-booking-theme="luxury"] .btn-premium.border-foreground {
+  border-color: var(--ivory);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-door-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

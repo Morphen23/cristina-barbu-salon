@@ -31,6 +31,8 @@ async function main() {
     throw new Error("POSTGRES_URL not found in .env.local");
   }
 
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
+
   const client = new Client({
     connectionString,
     ssl: { rejectUnauthorized: false },

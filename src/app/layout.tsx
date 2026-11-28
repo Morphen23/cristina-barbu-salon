@@ -1,23 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Lato } from "next/font/google";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import { salon } from "@/lib/config";
 import "./globals.css";
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const display = Playfair_Display({
+  variable: "--font-display-serif",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+  weight: ["400", "600", "700"],
 });
 
-const lato = Lato({
-  variable: "--font-lato",
+const sans = Plus_Jakarta_Sans({
+  variable: "--font-sans-ui",
   subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "700"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: `${salon.name} · ${salon.byline}`,
+  title: {
+    default: `${salon.name} · ${salon.byline}`,
+    template: `%s · ${salon.name}`,
+  },
   description: salon.description,
 };
 
@@ -26,7 +28,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#f8f6f3",
+  themeColor: "#FAF7F2",
 };
 
 export default function RootLayout({
@@ -35,8 +37,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ro" className={`${cormorant.variable} ${lato.variable} h-full overflow-x-hidden`}>
-      <body className="flex min-h-full w-full max-w-[100vw] flex-col overflow-x-hidden antialiased font-sans pb-[env(safe-area-inset-bottom)]">
+    <html
+      lang="ro"
+      className={`${display.variable} ${sans.variable} h-full overflow-x-hidden`}
+    >
+      <body className="flex min-h-full w-full max-w-[100vw] flex-col overflow-x-hidden font-sans antialiased pb-[env(safe-area-inset-bottom)]">
         {children}
       </body>
     </html>

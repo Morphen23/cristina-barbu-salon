@@ -2,13 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { deleteBooking, getAllBookings } from "@/lib/bookings";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 
+export const runtime = "nodejs";
+
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Neautorizat." }, { status: 401 });
   }
 
-  const bookings = await getAllBookings();
-  return NextResponse.json({ bookings });
+  try {
+    const bookings = await getAllBookings();
+    return NextResponse.json({ bookings });
+  } catch (error) {
+    console.error("admin bookings GET:", error);
+    return NextResponse.json(
+      { error: "Nu s-au putut încărca rezervările." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest) {

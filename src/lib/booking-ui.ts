@@ -1,61 +1,71 @@
+export type ServiceVisual = {
+  caption: string;
+  mood: string;
+};
+
+export const serviceVisuals: Record<string, ServiceVisual> = {
+  "balayage-partial": {
+    caption: "Contur luminos, finisaj natural",
+    mood: "Balayage · lumină discretă",
+  },
+  "balayage-50": {
+    caption: "Montaj & nuanțare pe 50%",
+    mood: "Balayage editorial",
+  },
+  "reversed-balayage": {
+    caption: "Contrast și profunzime",
+    mood: "Reversed balayage",
+  },
+  "balayage-total": {
+    caption: "Transformare completă",
+    mood: "Balayage total",
+  },
+  "colorare-completa": {
+    caption: "Culoare uniformă, gloss",
+    mood: "Colorimetrie",
+  },
+  consultatie: {
+    caption: "Plan personalizat de nuanță",
+    mood: "Consultație",
+  },
+  tuns: { caption: "Tuns clasic", mood: "Siluetă precisă" },
+  "tuns-pachet-complet": {
+    caption: "Tuns, spălat, styling",
+    mood: "Pachet complet",
+  },
+  "tuns-personalizat": {
+    caption: "Schimbare de formă",
+    mood: "Tuns creativ",
+  },
+  tratament: {
+    caption: "Reconstrucție intensivă",
+    mood: "Îngrijire profundă",
+  },
+};
+
 export type Stylist = {
   id: string;
   name: string;
   role: string;
   bio: string;
-  image: string;
+  initials: string;
 };
 
 export const stylists: Stylist[] = [
   {
     id: "cristina",
     name: "Cristina Barbu",
-    role: "Colorist · Specialist balayage",
-    bio: "Pasiune pentru nuanțe naturale, lumină și finisaje impecabile.",
-    image: "/services/stylist-cristina.svg",
+    role: "Colorist & fondatoare STRW Studio",
+    bio: "Specialistă color & balayage — rezultate naturale, luminoase, gândite pe măsură.",
+    initials: "CB",
   },
 ];
-
-export type ServiceVisual = {
-  image: string;
-  caption: string;
-  mood: string;
-};
-
-export const serviceVisuals: Record<string, ServiceVisual> = {
-  balayage: {
-    image: "/services/balayage.svg",
-    caption: "Balayage natural, lumină moale",
-    mood: "Efect sun-kissed, finisaj premium",
-  },
-  "colorare-completa": {
-    image: "/services/colorare.svg",
-    caption: "Culoare uniformă, strălucire satinată",
-    mood: "Nuanțe bogate, acoperire impecabilă",
-  },
-  "refresh-color": {
-    image: "/services/refresh.svg",
-    caption: "Refresh discret la rădăcină",
-    mood: "Prospețime rapidă, aspect natural",
-  },
-  "tuns-styling": {
-    image: "/services/styling.svg",
-    caption: "Tuns & styling rafinat",
-    mood: "Siluetă definită, mișcare ușoară",
-  },
-  tratament: {
-    image: "/services/tratament.svg",
-    caption: "Tratament de reconstrucție",
-    mood: "Păr regenerat, textură mătăsoasă",
-  },
-};
 
 export function getServiceVisual(serviceId: string): ServiceVisual {
   return (
     serviceVisuals[serviceId] ?? {
-      image: "/services/colorare.svg",
-      caption: "Experiență Color & Balayage",
-      mood: "Rezultat elegant, personalizat",
+      caption: "Experiență STRW Studio",
+      mood: "by Cristina Barbu",
     }
   );
 }

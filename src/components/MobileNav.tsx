@@ -4,12 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-
-const links = [
-  { href: "/", label: "Acasă" },
-  { href: "/servicii", label: "Servicii & Prețuri" },
-  { href: "/rezervari", label: "Rezervări" },
-];
+import { salon } from "@/lib/config";
+import { navLinks } from "@/lib/nav";
 
 function MenuIcon({ open }: { open: boolean }) {
   return (
@@ -85,7 +81,7 @@ export default function MobileNav() {
             </div>
 
             <nav className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-5 py-6">
-              {links.map((link) => (
+              {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
@@ -102,9 +98,9 @@ export default function MobileNav() {
               <Link
                 href="/rezervari"
                 onClick={close}
-                className="btn-premium mt-8 block border border-foreground bg-foreground py-4 text-center text-[0.65rem] uppercase tracking-[0.18em] text-background"
+                className="btn-premium mt-8 block border border-espresso bg-espresso py-4 text-center text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-ivory"
               >
-                Rezervă acum
+                Programează-te
               </Link>
             </nav>
           </div>,

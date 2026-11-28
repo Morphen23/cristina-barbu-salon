@@ -7,6 +7,10 @@ import {
   writeBlobBookings,
 } from "./blob-storage";
 import { getDataDir } from "./data-dir";
+import {
+  logStorageFallback,
+  normalizeDateKey,
+} from "./storage-backend";
 import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase-server";
 
 export type Booking = {
@@ -41,7 +45,7 @@ const BOOKINGS_FILE = path.join(DATA_DIR, "bookings.json");
 function rowToBooking(row: BookingRow): Booking {
   return {
     id: row.id,
-    date: row.date,
+    date: normalizeDateKey(row.date),
     time: row.time,
     serviceId: row.service_id,
     durationMinutes: row.duration_minutes,
@@ -97,14 +101,18 @@ async function saveAllBookingsToStore(bookings: Booking[]): Promise<void> {
 
 export async function getAllBookings(): Promise<Booking[]> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabaseAdmin()
-      .from("bookings")
-      .select("*")
-      .order("date", { ascending: true })
-      .order("time", { ascending: true });
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from("bookings")
+        .select("*")
+        .order("date", { ascending: true })
+        .order("time", { ascending: true });
 
-    if (error) throw error;
-    return (data as BookingRow[]).map(rowToBooking);
+      if (error) throw error;
+      return (data ?? []).map((row) => rowToBooking(row as BookingRow));
+    } catch (error) {
+      logStorageFallback("bookings", error);
+    }
   }
 
   return sortBookings(await getAllBookingsFromStore());
@@ -112,14 +120,18 @@ export async function getAllBookings(): Promise<Booking[]> {
 
 export async function getBookingsForDate(date: string): Promise<Booking[]> {
   if (isSupabaseConfigured()) {
-    const { data, error } = await getSupabaseAdmin()
-      .from("bookings")
-      .select("*")
-      .eq("date", date)
-      .order("time", { ascending: true });
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from("bookings")
+        .select("*")
+        .eq("date", date)
+        .order("time", { ascending: true });
 
-    if (error) throw error;
-    return (data as BookingRow[]).map(rowToBooking);
+      if (error) throw error;
+      return (data ?? []).map((row) => rowToBooking(row as BookingRow));
+    } catch (error) {
+      logStorageFallback("bookingsForDate", error);
+    }
   }
 
   const all = await getAllBookingsFromStore();
@@ -130,23 +142,27 @@ export async function createBooking(
   data: Omit<Booking, "id" | "createdAt">,
 ): Promise<Booking> {
   if (isSupabaseConfigured()) {
-    const { data: row, error } = await getSupabaseAdmin()
-      .from("bookings")
-      .insert({
-        date: data.date,
-        time: data.time,
-        service_id: data.serviceId,
-        duration_minutes: data.durationMinutes,
-        balayage_options: data.balayageOptions ?? null,
-        client_name: data.clientName,
-        client_phone: data.clientPhone,
-        client_email: data.clientEmail,
-      })
-      .select("*")
-      .single();
+    try {
+      const { data: row, error } = await getSupabaseAdmin()
+        .from("bookings")
+        .insert({
+          date: data.date,
+          time: data.time,
+          service_id: data.serviceId,
+          duration_minutes: data.durationMinutes,
+          balayage_options: data.balayageOptions ?? null,
+          client_name: data.clientName,
+          client_phone: data.clientPhone,
+          client_email: data.clientEmail,
+        })
+        .select("*")
+        .single();
 
-    if (error) throw error;
-    return rowToBooking(row as BookingRow);
+      if (error) throw error;
+      return rowToBooking(row as BookingRow);
+    } catch (error) {
+      logStorageFallback("createBooking", error);
+    }
   }
 
   const all = await getAllBookingsFromStore();
@@ -162,13 +178,17 @@ export async function createBooking(
 
 export async function deleteBooking(id: string): Promise<boolean> {
   if (isSupabaseConfigured()) {
-    const { error, count } = await getSupabaseAdmin()
-      .from("bookings")
-      .delete({ count: "exact" })
-      .eq("id", id);
+    try {
+      const { error, count } = await getSupabaseAdmin()
+        .from("bookings")
+        .delete({ count: "exact" })
+        .eq("id", id);
 
-    if (error) throw error;
-    return (count ?? 0) > 0;
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    } catch (error) {
+      logStorageFallback("deleteBooking", error);
+    }
   }
 
   const all = await getAllBookingsFromStore();

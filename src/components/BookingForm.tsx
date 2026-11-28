@@ -1,25 +1,20 @@
 "use client";
 
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import BookingProgress from "@/components/BookingProgress";
 import ServicePreview from "@/components/ServicePreview";
-import {
-  calculateBalayageDuration,
-  formatDuration,
-  hairColorOptions,
-  hairLengthLabels,
-  isBalayageOptionsComplete,
-  type BalayageOptions,
-  type HairLength,
-} from "@/lib/balayage";
 import { stylists } from "@/lib/booking-ui";
-import { services, type Service } from "@/lib/config";
+import {
+  formatServiceDuration,
+  formatServicePrice,
+  services,
+  type Service,
+} from "@/lib/config";
 import { parseDateKey, toDateKey, type TimeSlot } from "@/lib/slots";
 
 type SlotWithEnd = TimeSlot & { endTime?: string };
-type StepId = "service" | "details" | "stylist" | "schedule" | "contact";
+type StepId = "service" | "stylist" | "schedule" | "contact";
 type StepDirection = "forward" | "back";
 
 const RO_MONTHS = [
@@ -28,14 +23,15 @@ const RO_MONTHS = [
 ];
 const RO_DAYS = ["Du", "Lu", "Ma", "Mi", "Jo", "Vi", "Sâ"];
 
-const defaultBalayage: Partial<BalayageOptions> = {
-  hairLength: undefined,
-  hairColor: "",
-  wantsCut: false,
-  wantsStyling: false,
-};
-
 const bookableServices = services.filter((s) => s.id !== "consultatie");
+const steps: StepId[] = ["service", "stylist", "schedule", "contact"];
+
+const stepLabels: Record<StepId, string> = {
+  service: "Serviciu",
+  stylist: "Stilist",
+  schedule: "Data & ora",
+  contact: "Confirmare",
+};
 
 function formatDateLabel(date: Date): string {
   return `${RO_DAYS[date.getDay()]} ${date.getDate()} ${RO_MONTHS[date.getMonth()]}`;
@@ -45,36 +41,19 @@ function formatDateLabelShort(date: Date): string {
   return `${RO_DAYS[date.getDay()]} ${date.getDate()}`;
 }
 
-function buildSlotsUrl(
-  date: string,
-  serviceId: string,
-  balayage: Partial<BalayageOptions>,
-): string {
-  const params = new URLSearchParams({ date, serviceId });
-  if (serviceId === "balayage" && isBalayageOptionsComplete(balayage)) {
-    params.set("hairLength", balayage.hairLength);
-    params.set("hairColor", balayage.hairColor);
-    params.set("wantsCut", String(balayage.wantsCut));
-    params.set("wantsStyling", String(balayage.wantsStyling));
-  }
-  return `/api/slots?${params}`;
+function buildSlotsUrl(date: string, serviceId: string): string {
+  return `/api/slots?${new URLSearchParams({ date, serviceId })}`;
 }
 
-function getStepFlow(isBalayage: boolean): StepId[] {
-  return isBalayage
-    ? ["service", "details", "stylist", "schedule", "contact"]
-    : ["service", "stylist", "schedule", "contact"];
-}
-
-const stepLabels: Record<StepId, string> = {
-  service: "Serviciu",
-  details: "Detalii",
-  stylist: "Stilist",
-  schedule: "Data & ora",
-  contact: "Confirmare",
+type BookingFormProps = {
+  presetService?: string;
+  variant?: "default" | "luxury";
 };
 
-export default function BookingForm() {
+export default function BookingForm({
+  presetService,
+  variant = "default",
+}: BookingFormProps = {}) {
   const searchParams = useSearchParams();
 
   const [bookableDates, setBookableDates] = useState<Date[]>([]);
@@ -84,9 +63,6 @@ export default function BookingForm() {
   const [direction, setDirection] = useState<StepDirection>("forward");
   const [serviceId, setServiceId] = useState("");
   const [stylistId, setStylistId] = useState(stylists[0]?.id ?? "");
-  const [balayage, setBalayage] = useState<Partial<BalayageOptions>>(defaultBalayage);
-  const [hairColorSelect, setHairColorSelect] = useState("");
-  const [customHairColor, setCustomHairColor] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [slots, setSlots] = useState<SlotWithEnd[]>([]);
@@ -100,10 +76,12 @@ export default function BookingForm() {
   const [clientEmail, setClientEmail] = useState("");
 
   useEffect(() => {
-    if (searchParams.get("service") === "balayage") {
-      setServiceId("balayage");
+    const preset = presetService ?? searchParams.get("service");
+    if (preset && bookableServices.some((s) => s.id === preset)) {
+      setServiceId(preset);
+      setStep("service");
     }
-  }, [searchParams]);
+  }, [searchParams, presetService]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +89,10 @@ export default function BookingForm() {
     async function loadDates() {
       try {
         const res = await fetch("/api/bookable-dates");
+        if (!res.ok) {
+          setError("Nu am putut încărca zilele disponibile. Reîncarcă pagina.");
+          return;
+        }
         const data = await res.json();
         if (cancelled) return;
 
@@ -120,6 +102,10 @@ export default function BookingForm() {
           if (prev && dates.some((d) => toDateKey(d) === prev)) return prev;
           return dates[0] ? toDateKey(dates[0]) : "";
         });
+      } catch {
+        if (!cancelled) {
+          setError("Nu am putut încărca zilele disponibile. Reîncarcă pagina.");
+        }
       } finally {
         if (!cancelled) setDatesLoading(false);
       }
@@ -131,28 +117,12 @@ export default function BookingForm() {
     };
   }, []);
 
-  const isBalayage = serviceId === "balayage";
-  const balayageComplete = isBalayageOptionsComplete(balayage);
-  const steps = getStepFlow(isBalayage);
   const stepIndex = steps.indexOf(step);
-
-  const selectedService = services.find((s) => s.id === serviceId) as
-    | Service
-    | undefined;
+  const selectedService = services.find((s) => s.id === serviceId) as Service | undefined;
   const selectedStylist = stylists.find((s) => s.id === stylistId);
+  const estimatedDuration = selectedService?.durationMinutes ?? null;
 
-  const estimatedDuration = useMemo(() => {
-    if (isBalayage && balayageComplete) {
-      return calculateBalayageDuration(balayage);
-    }
-    return selectedService?.durationMinutes ?? null;
-  }, [isBalayage, balayage, balayageComplete, selectedService]);
-
-  const canLoadSlots =
-    step === "schedule" &&
-    !!serviceId &&
-    !!selectedDate &&
-    (!isBalayage || balayageComplete);
+  const canLoadSlots = step === "schedule" && !!serviceId && !!selectedDate;
 
   const fetchSlots = useCallback(async () => {
     if (!canLoadSlots) return;
@@ -160,8 +130,15 @@ export default function BookingForm() {
     setSelectedTime(null);
     setError(null);
     try {
-      const res = await fetch(buildSlotsUrl(selectedDate, serviceId, balayage));
-      const data = await res.json();
+      const res = await fetch(buildSlotsUrl(selectedDate, serviceId));
+      let data: { error?: string; slots?: SlotWithEnd[]; durationMinutes?: number } = {};
+      try {
+        data = await res.json();
+      } catch {
+        setSlots([]);
+        setError("Nu am putut încărca intervalele. Încearcă din nou.");
+        return;
+      }
       if (!res.ok) {
         setSlots([]);
         setError(data.error ?? "Nu am putut încărca intervalele.");
@@ -175,7 +152,7 @@ export default function BookingForm() {
     } finally {
       setLoadingSlots(false);
     }
-  }, [canLoadSlots, selectedDate, serviceId, balayage]);
+  }, [canLoadSlots, selectedDate, serviceId]);
 
   useEffect(() => {
     fetchSlots();
@@ -202,14 +179,6 @@ export default function BookingForm() {
 
   function handleServiceSelect(id: string) {
     setServiceId(id);
-    setBalayage({ ...defaultBalayage });
-    setHairColorSelect("");
-    setCustomHairColor("");
-    setSelectedTime(null);
-  }
-
-  function updateBalayage(patch: Partial<BalayageOptions>) {
-    setBalayage((prev) => ({ ...prev, ...patch }));
     setSelectedTime(null);
   }
 
@@ -217,8 +186,6 @@ export default function BookingForm() {
     switch (step) {
       case "service":
         return !!serviceId;
-      case "details":
-        return balayageComplete;
       case "stylist":
         return !!stylistId;
       case "schedule":
@@ -235,29 +202,26 @@ export default function BookingForm() {
     setSubmitting(true);
     setError(null);
 
-    const payload: Record<string, unknown> = {
-      date: selectedDate,
-      time: selectedTime,
-      serviceId,
-      clientName,
-      clientPhone,
-      clientEmail,
-    };
-
-    if (isBalayage && balayageComplete) {
-      payload.hairLength = balayage.hairLength;
-      payload.hairColor = balayage.hairColor;
-      payload.wantsCut = balayage.wantsCut;
-      payload.wantsStyling = balayage.wantsStyling;
-    }
-
     try {
       const res = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          date: selectedDate,
+          time: selectedTime,
+          serviceId,
+          clientName,
+          clientPhone,
+          clientEmail,
+        }),
       });
-      const data = await res.json();
+      let data: { error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        setError("Eroare de conexiune. Încearcă din nou.");
+        return;
+      }
 
       if (!res.ok) {
         setError(data.error ?? "Rezervarea nu a putut fi finalizată.");
@@ -290,10 +254,7 @@ export default function BookingForm() {
         </p>
         <button
           type="button"
-          onClick={() => {
-            setSuccess(false);
-            setBalayage({ ...defaultBalayage });
-          }}
+          onClick={() => setSuccess(false)}
           className="btn-premium mt-10 border border-border-strong px-8 py-3.5 text-[0.65rem] uppercase tracking-[0.22em] text-foreground"
         >
           Rezervă alt interval
@@ -303,16 +264,20 @@ export default function BookingForm() {
   }
 
   return (
-    <div className="w-full min-w-0 pb-28 md:pb-0">
+    <div
+      className={`w-full min-w-0 pb-28 md:pb-0 ${variant === "luxury" ? "booking-luxury" : ""}`}
+      data-booking-theme={variant}
+    >
       <BookingProgress
         steps={steps.map((id) => stepLabels[id])}
         currentIndex={stepIndex}
       />
 
-      <div
-        key={step}
-        className={stepAnim}
-      >
+      {error && step !== "contact" && (
+        <p className="mb-6 text-sm text-[#9a6b6b]">{error}</p>
+      )}
+
+      <div key={step} className={stepAnim}>
         {step === "service" && (
           <section className="space-y-6 sm:space-y-8">
             <div>
@@ -336,9 +301,7 @@ export default function BookingForm() {
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-lg text-foreground sm:text-xl">{service.name}</p>
                     <p className="mt-0.5 text-xs text-muted sm:mt-1 sm:text-sm">
-                      {service.id === "balayage"
-                        ? "de la 4 ore · personalizat"
-                        : `${service.priceLabel ?? `${service.price} lei`} · ${service.durationMinutes} min`}
+                      {formatServicePrice(service)} · {formatServiceDuration(service)}
                     </p>
                   </div>
                   <span className="shrink-0 text-[0.6rem] uppercase tracking-[0.16em] text-accent sm:text-[0.65rem]">
@@ -346,108 +309,6 @@ export default function BookingForm() {
                   </span>
                 </button>
               ))}
-            </div>
-          </section>
-        )}
-
-        {step === "details" && isBalayage && (
-          <section className="space-y-6 sm:space-y-8">
-            <div>
-              <h2 className="font-display text-2xl text-foreground sm:text-3xl md:text-4xl">
-                Detalii despre păr
-              </h2>
-              <p className="mt-2 text-sm text-muted sm:mt-3">
-                Calculăm durata și blocăm intervalul în calendar.
-              </p>
-            </div>
-            <div className="space-y-6 sm:space-y-8">
-              <div>
-                <p className="mb-3 text-[0.6rem] uppercase tracking-[0.14em] text-muted sm:mb-4">
-                  Lungimea părului
-                </p>
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  {(Object.keys(hairLengthLabels) as HairLength[]).map((len) => (
-                    <button
-                      key={len}
-                      type="button"
-                      onClick={() => updateBalayage({ hairLength: len })}
-                      className={`glass-slot glass-slot-interactive p-4 text-left sm:p-5 ${
-                        balayage.hairLength === len ? "glass-slot-selected" : ""
-                      }`}
-                    >
-                      <p className="font-medium">{hairLengthLabels[len]}</p>
-                      <p className="mt-1 text-xs text-muted">
-                        {len === "scurt" && "min. 4 ore"}
-                        {len === "mediu" && "~5h – 5h30"}
-                        {len === "lung" && "min. 7 ore"}
-                      </p>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label className="block">
-                <span className="mb-2 block text-[0.65rem] uppercase tracking-[0.18em] text-muted">
-                  Culoarea actuală
-                </span>
-                <select
-                  value={hairColorSelect}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setHairColorSelect(val);
-                    if (val === "Altul") {
-                      updateBalayage({ hairColor: customHairColor });
-                    } else {
-                      setCustomHairColor("");
-                      updateBalayage({ hairColor: val });
-                    }
-                  }}
-                  className="glass-slot w-full px-4 py-3.5 outline-none focus:glass-slot-selected"
-                >
-                  <option value="">Selectează...</option>
-                  {hairColorOptions.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-
-              {hairColorSelect === "Altul" && (
-                <input
-                  className="glass-slot w-full px-4 py-3.5 outline-none focus:glass-slot-selected"
-                  placeholder="Descrie culoarea părului tău"
-                  value={customHairColor}
-                  onChange={(e) => {
-                    setCustomHairColor(e.target.value);
-                    updateBalayage({ hairColor: e.target.value });
-                  }}
-                />
-              )}
-
-              <div className="flex flex-wrap gap-3">
-                <label className="glass-slot flex cursor-pointer items-center gap-3 px-5 py-3.5 has-[:checked]:glass-slot-selected">
-                  <input
-                    type="checkbox"
-                    checked={balayage.wantsCut ?? false}
-                    onChange={(e) => updateBalayage({ wantsCut: e.target.checked })}
-                  />
-                  <span className="text-sm">+ Tuns</span>
-                </label>
-                <label className="glass-slot flex cursor-pointer items-center gap-3 px-5 py-3.5 has-[:checked]:glass-slot-selected">
-                  <input
-                    type="checkbox"
-                    checked={balayage.wantsStyling ?? false}
-                    onChange={(e) => updateBalayage({ wantsStyling: e.target.checked })}
-                  />
-                  <span className="text-sm">+ Coafat</span>
-                </label>
-              </div>
-
-              {estimatedDuration && balayage.hairLength && (
-                <p className="text-sm text-muted">
-                  Durată estimată ·{" "}
-                  <span className="text-foreground">{formatDuration(estimatedDuration)}</span>
-                </p>
-              )}
             </div>
           </section>
         )}
@@ -469,14 +330,8 @@ export default function BookingForm() {
                     stylistId === stylist.id ? "glass-slot-selected" : ""
                   }`}
                 >
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full sm:h-20 sm:w-20">
-                    <Image
-                      src={stylist.image}
-                      alt={stylist.name}
-                      fill
-                      className="object-cover"
-                      sizes="80px"
-                    />
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-border-strong bg-background-subtle font-display text-lg text-accent sm:h-20 sm:w-20 sm:text-xl">
+                    {stylist.initials}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-xl text-foreground sm:text-2xl">{stylist.name}</p>
@@ -518,24 +373,24 @@ export default function BookingForm() {
                       </p>
                     ) : (
                       bookableDates.slice(0, 14).map((date) => {
-                      const key = toDateKey(date);
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => {
-                            setSelectedDate(key);
-                            setSelectedTime(null);
-                          }}
-                          className={`glass-slot glass-slot-interactive min-w-[4.25rem] shrink-0 px-2.5 py-3 text-center text-xs sm:min-w-[5.5rem] sm:px-3 sm:text-sm ${
-                            selectedDate === key ? "glass-slot-selected font-medium" : "text-muted"
-                          }`}
-                        >
-                          <span className="sm:hidden">{formatDateLabelShort(date)}</span>
-                          <span className="hidden sm:inline">{formatDateLabel(date)}</span>
-                        </button>
-                      );
-                    })
+                        const key = toDateKey(date);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDate(key);
+                              setSelectedTime(null);
+                            }}
+                            className={`glass-slot glass-slot-interactive min-w-[4.25rem] shrink-0 px-2.5 py-3 text-center text-xs sm:min-w-[5.5rem] sm:px-3 sm:text-sm ${
+                              selectedDate === key ? "glass-slot-selected font-medium" : "text-muted"
+                            }`}
+                          >
+                            <span className="sm:hidden">{formatDateLabelShort(date)}</span>
+                            <span className="hidden sm:inline">{formatDateLabel(date)}</span>
+                          </button>
+                        );
+                      })
                     )}
                   </div>
                 </div>

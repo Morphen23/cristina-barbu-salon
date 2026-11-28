@@ -1,4 +1,5 @@
 -- Rulează în Supabase: SQL Editor → New query → Run
+-- Sau local: npm run db:schema (necesită POSTGRES_URL în .env.local)
 
 create table if not exists bookings (
   id uuid primary key default gen_random_uuid(),
@@ -25,13 +26,6 @@ create table if not exists blocked_days (
 alter table bookings enable row level security;
 alter table blocked_days enable row level security;
 
--- Acces doar prin service role key (server-side), nu anon key
-create policy "Service role full access bookings"
-  on bookings for all
-  using (false)
-  with check (false);
-
-create policy "Service role full access blocked_days"
-  on blocked_days for all
-  using (false)
-  with check (false);
+-- Fără politici publice: acces doar prin service role key (server-side)
+drop policy if exists "Service role full access bookings" on bookings;
+drop policy if exists "Service role full access blocked_days" on blocked_days;

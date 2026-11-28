@@ -8,7 +8,7 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MagneticBookButton from "@/components/home/MagneticBookButton";
 import MacroHairStrand from "@/components/home/MacroHairStrand";
 import SalonDoor from "@/components/home/SalonDoor";
@@ -25,9 +25,10 @@ type InfiniteScrollJourneyProps = {
 export const ORBITAL_180 = {
   src: "/images/orbital-180.mp4",
   poster: "/images/orbital-semi.jpg",
+  fallback: "/images/orbital-back.jpg",
   /** Interval de scroll unde video-ul e scrub-uit 0→1 */
-  scrubFrom: 0.2,
-  scrubTo: 0.5,
+  scrubFrom: 0.18,
+  scrubTo: 0.52,
 } as const;
 
 const gpu = { willChange: "transform, opacity" } as const;
@@ -37,7 +38,6 @@ const HOTSPOTS = [
     id: "01",
     title: "Cuticulă Sigilată & Luciu Oglindă",
     body: "Tratament bond-building la nivel molecular care închide cuticula și reflectă lumina.",
-    // line from strand mid → callout
     x: "8%",
     y: "22%",
     anchorY: "28%",
@@ -64,12 +64,30 @@ function usePointerWhenVisible(opacity: MotionValue<number>, threshold = 0.04) {
   return useTransform(opacity, (o) => (o > threshold ? "auto" : "none"));
 }
 
+function useIsCompact() {
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sync = () => setCompact(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return compact;
+}
+
 export default function InfiniteScrollJourney({
   onSkipToServices,
 }: InfiniteScrollJourneyProps) {
   const containerRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const scrubRaf = useRef(0);
+  const pendingTime = useRef(0);
   const [progressPct, setProgressPct] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+  const compact = useIsCompact();
+  const compactRef = useRef(compact);
+  compactRef.current = compact;
 
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -77,80 +95,142 @@ export default function InfiniteScrollJourney({
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 280,
-    damping: 36,
+    stiffness: 240,
+    damping: 38,
     mass: 0.22,
     restDelta: 0.0005,
   });
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const markReady = () => {
+      if (video.readyState >= 2) setVideoReady(true);
+    };
+
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.muted = true;
+    video.preload = "auto";
+    // Kick decode on iOS without audible playback
+    const kick = video.play();
+    if (kick) {
+      kick
+        .then(() => {
+          video.pause();
+          markReady();
+        })
+        .catch(() => markReady());
+    }
+
+    video.addEventListener("loadeddata", markReady);
+    video.addEventListener("canplay", markReady);
+    return () => {
+      video.removeEventListener("loadeddata", markReady);
+      video.removeEventListener("canplay", markReady);
+    };
+  }, []);
 
   useMotionValueEvent(smooth, "change", (v) => {
     setProgressPct(Math.round(v * 100));
 
     const video = videoRef.current;
-    if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
+    if (!video || !videoReady) return;
+    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
 
     const span = ORBITAL_180.scrubTo - ORBITAL_180.scrubFrom;
     const t = Math.min(1, Math.max(0, (v - ORBITAL_180.scrubFrom) / span));
-    const nextTime = t * video.duration;
-    // Avoid thrashing currentTime when nearly identical
-    if (Math.abs(video.currentTime - nextTime) > 0.033) {
-      video.currentTime = nextTime;
-    }
+    pendingTime.current = t * Math.max(0, video.duration - 0.05);
+
+    if (scrubRaf.current) return;
+    scrubRaf.current = requestAnimationFrame(() => {
+      scrubRaf.current = 0;
+      const el = videoRef.current;
+      if (!el) return;
+      if (Math.abs(el.currentTime - pendingTime.current) > 0.04) {
+        try {
+          el.currentTime = pendingTime.current;
+        } catch {
+          /* iOS may reject mid-seek */
+        }
+      }
+    });
   });
 
   /* ── Act 1 · Door 0% → 22% ─────────────────────────────── */
   const doorRotate = useTransform(smooth, [0, 0.18], [0, -95]);
-  const doorScale = useTransform(smooth, [0.08, 0.22], [1, 5.5]);
+  const doorScale = useTransform(smooth, (v) => {
+    const max = compactRef.current ? 3.4 : 5.2;
+    if (v <= 0.08) return 1;
+    if (v >= 0.22) return max;
+    return 1 + ((v - 0.08) / 0.14) * (max - 1);
+  });
   const doorOpacity = useTransform(smooth, [0.12, 0.22], [1, 0]);
   const doorCopyOpacity = useTransform(smooth, [0, 0.1], [1, 0]);
   const doorPe = usePointerWhenVisible(doorOpacity, 0.05);
 
-  /* ── Act 2 · Orbital 180° continuous (single video) ───── */
+  /* ── Act 2 · Orbital — rămâne vizibil până predă către macro ── */
   const orbitalOpacity = useTransform(
     smooth,
-    [0.12, 0.18, 0.55, 0.72],
+    [0.12, 0.18, 0.66, 0.78],
     [0, 1, 1, 0],
   );
-  /** Perspectivă subtilă pe container — mișcarea principală e în video. */
-  const orbitalRotateY = useTransform(
-    smooth,
-    [0.2, 0.35, 0.5],
-    [-8, 0, 8],
-  );
-  const orbitalX = useTransform(smooth, [0.2, 0.35, 0.5], [-12, 0, 12]);
+  const orbitalRotateY = useTransform(smooth, (v) => {
+    const amp = compactRef.current ? 5 : 8;
+    if (v <= 0.18) return -amp;
+    if (v >= 0.52) return amp;
+    if (v < 0.35) {
+      return -amp + ((v - 0.18) / 0.17) * amp;
+    }
+    return ((v - 0.35) / 0.17) * amp;
+  });
+  const orbitalX = useTransform(smooth, (v) => {
+    const amp = compactRef.current ? 6 : 12;
+    if (v <= 0.18) return -amp;
+    if (v >= 0.52) return amp;
+    if (v < 0.35) {
+      return -amp + ((v - 0.18) / 0.17) * amp;
+    }
+    return ((v - 0.35) / 0.17) * amp;
+  });
   const orbitalTitleOpacity = useTransform(
     smooth,
-    [0.18, 0.24, 0.48, 0.56],
+    [0.18, 0.24, 0.5, 0.58],
     [0, 1, 1, 0],
   );
 
-  /* ── Act 3 · Camera dive 50% → 72% ─────────────────────── */
-  const diveScale = useTransform(smooth, [0.5, 0.72], [1, 4.8]);
+  /* ── Act 3 · Dive moderat (pe mobil nu zoom-uim în negru) ── */
+  const diveScale = useTransform(smooth, (v) => {
+    const max = compactRef.current ? 2.1 : 3.1;
+    if (v <= 0.5) return 1;
+    if (v >= 0.7) return max;
+    return 1 + ((v - 0.5) / 0.2) * (max - 1);
+  });
 
-  /* ── Act 4 · Macro 65% → 100% ──────────────────────────── */
-  const macroOpacity = useTransform(smooth, [0.62, 0.72], [0, 1]);
-  const macroScale = useTransform(smooth, [0.65, 0.82], [0.92, 1]);
-  const hotspot1 = useTransform(smooth, [0.74, 0.8], [0, 1]);
-  const hotspot2 = useTransform(smooth, [0.8, 0.86], [0, 1]);
-  const hotspot3 = useTransform(smooth, [0.86, 0.92], [0, 1]);
+  /* ── Act 4 · Macro — overlap clar cu modelul ───────────── */
+  const macroOpacity = useTransform(smooth, [0.58, 0.7], [0, 1]);
+  const macroScale = useTransform(smooth, [0.6, 0.78], [0.94, 1]);
+  const hotspot1 = useTransform(smooth, [0.72, 0.78], [0, 1]);
+  const hotspot2 = useTransform(smooth, [0.78, 0.84], [0, 1]);
+  const hotspot3 = useTransform(smooth, [0.84, 0.9], [0, 1]);
   const hotspotOpacities = [hotspot1, hotspot2, hotspot3];
   const hotspotY1 = useTransform(hotspot1, [0, 1], [12, 0]);
   const hotspotY2 = useTransform(hotspot2, [0, 1], [12, 0]);
   const hotspotY3 = useTransform(hotspot3, [0, 1], [12, 0]);
   const hotspotYs = [hotspotY1, hotspotY2, hotspotY3];
-  const ctaOpacity = useTransform(smooth, [0.93, 0.98], [0, 1]);
-  const ctaY = useTransform(smooth, [0.93, 0.98], [24, 0]);
+  const ctaOpacity = useTransform(smooth, [0.92, 0.97], [0, 1]);
+  const ctaY = useTransform(smooth, [0.92, 0.97], [24, 0]);
   const macroPe = usePointerWhenVisible(macroOpacity, 0.08);
   const ctaPe = usePointerWhenVisible(ctaOpacity, 0.2);
 
   return (
     <section
       ref={containerRef}
-      className="relative z-0 h-[460vh] w-full bg-[#0D0B0A]"
+      className="relative z-0 h-[min(460vh,5200px)] w-full bg-[#0D0B0A] max-md:h-[380vh]"
       aria-label="Infinite Scroll Journey Color & Balayage"
     >
-      <div className="sticky top-0 left-0 h-screen w-full overflow-hidden bg-[#0D0B0A]">
-        {/* Ambient gold glow (static — not scroll-blurred) */}
+      <div className="sticky top-0 left-0 h-[100dvh] w-full overflow-hidden bg-[#0D0B0A]">
         <div
           className="pointer-events-none absolute inset-0 opacity-80"
           aria-hidden
@@ -173,10 +253,9 @@ export default function InfiniteScrollJourney({
             ...gpu,
           }}
         >
-          <div className="relative h-[min(78vh,36rem)] w-[min(92vw,22rem)]">
+          <div className="relative h-[min(72dvh,34rem)] w-[min(92vw,22rem)] max-md:h-[min(68dvh,30rem)]">
             <MacroHairStrand className="h-full w-full" />
 
-            {/* Gold connector lines + hotspots */}
             <svg
               className="pointer-events-none absolute inset-0 h-full w-full"
               viewBox="0 0 100 100"
@@ -201,8 +280,10 @@ export default function InfiniteScrollJourney({
             {HOTSPOTS.map((h, i) => (
               <motion.aside
                 key={h.id}
-                className={`absolute max-w-[11.5rem] sm:max-w-[14rem] ${
-                  h.x.startsWith("6") ? "right-[2%] text-right" : "left-[2%] text-left"
+                className={`absolute max-w-[10.5rem] sm:max-w-[14rem] ${
+                  h.x.startsWith("6")
+                    ? "right-[1%] text-right"
+                    : "left-[1%] text-left"
                 }`}
                 style={{
                   top: h.y,
@@ -211,11 +292,11 @@ export default function InfiniteScrollJourney({
                   ...gpu,
                 }}
               >
-                <p className="text-[0.55rem] uppercase tracking-[0.28em] text-[#D4AF37]">
+                <p className="text-[0.5rem] uppercase tracking-[0.22em] text-[#D4AF37] sm:text-[0.55rem] sm:tracking-[0.28em]">
                   {h.id} ·{" "}
                   <span className="text-[#F5EFE6]/90">{h.title}</span>
                 </p>
-                <p className="mt-2 text-[0.7rem] leading-relaxed text-[#F5EFE6]/65 sm:text-xs">
+                <p className="mt-1.5 text-[0.65rem] leading-relaxed text-[#F5EFE6]/65 sm:mt-2 sm:text-xs">
                   {h.body}
                 </p>
               </motion.aside>
@@ -240,7 +321,7 @@ export default function InfiniteScrollJourney({
           </motion.div>
         </motion.div>
 
-        {/* ═══ ACT 2+3 · Orbital turn + camera dive ═══ */}
+        {/* ═══ ACT 2+3 · Orbital + dive ═══ */}
         <motion.div
           className="absolute inset-0 z-[18] flex items-center justify-center [perspective:1200px]"
           style={{
@@ -250,15 +331,22 @@ export default function InfiniteScrollJourney({
           }}
         >
           <motion.div
-            className="relative h-[min(78vh,38rem)] w-[min(88vw,26rem)] overflow-hidden [transform-style:preserve-3d]"
+            className="relative h-[min(72dvh,36rem)] w-[min(90vw,24rem)] overflow-hidden bg-[#1a1512] [transform-style:preserve-3d] max-md:h-[min(68dvh,32rem)]"
             style={{
               rotateY: orbitalRotateY,
               x: orbitalX,
               scale: diveScale,
-              transformOrigin: "52% 42%",
+              transformOrigin: "50% 38%",
               ...gpu,
             }}
           >
+            {/* Fallback stil — rămâne vizibil dacă video-ul eșuează pe iOS */}
+            <img
+              src={ORBITAL_180.fallback}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-cover"
+            />
             <video
               ref={videoRef}
               src={ORBITAL_180.src}
@@ -268,27 +356,29 @@ export default function InfiniteScrollJourney({
               preload="auto"
               disablePictureInPicture
               controls={false}
-              className="h-full w-full object-cover"
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                videoReady ? "opacity-100" : "opacity-0"
+              }`}
               aria-label="Orbită 180° pe model balayage"
             />
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(13,11,10,0.15) 0%, transparent 28%, transparent 68%, rgba(13,11,10,0.55) 100%)",
+                  "linear-gradient(180deg, rgba(13,11,10,0.12) 0%, transparent 30%, transparent 70%, rgba(13,11,10,0.45) 100%)",
               }}
             />
           </motion.div>
 
           <motion.p
-            className="pointer-events-none absolute left-4 top-[calc(5.5rem+env(safe-area-inset-top))] max-w-[14rem] text-[0.55rem] uppercase tracking-[0.28em] text-[#D4AF37]/90 sm:left-8 sm:text-[0.6rem]"
+            className="pointer-events-none absolute left-4 top-[calc(5.5rem+env(safe-area-inset-top))] max-w-[12rem] text-[0.52rem] uppercase tracking-[0.24em] text-[#D4AF37]/90 sm:left-8 sm:max-w-[14rem] sm:text-[0.6rem] sm:tracking-[0.28em]"
             style={{ opacity: orbitalTitleOpacity, ...gpu }}
           >
             Dimensiune 180° · Tehnica Color &amp; Balayage
           </motion.p>
         </motion.div>
 
-        {/* ═══ ACT 1 · Door portal ═══ */}
+        {/* ═══ ACT 1 · Door ═══ */}
         <motion.div
           className="absolute inset-0 z-[30] flex items-center justify-center [perspective:1400px]"
           style={{
@@ -317,7 +407,6 @@ export default function InfiniteScrollJourney({
           </p>
         </motion.div>
 
-        {/* Progress + skip */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[40] flex flex-col items-center gap-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
           <div className="pointer-events-auto">
             <button
@@ -337,7 +426,7 @@ export default function InfiniteScrollJourney({
             aria-label="Progres journey"
           >
             <div
-              className="h-full origin-left bg-[#D4AF37] transition-[width] duration-75 ease-linear"
+              className="h-full origin-left bg-[#D4AF37]"
               style={{ width: `${progressPct}%` }}
             />
           </div>

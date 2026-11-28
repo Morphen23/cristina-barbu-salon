@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import CinematicDoorHero from "@/components/home/CinematicDoorHero";
 import HomeBookingSection from "@/components/home/HomeBookingSection";
+import InfiniteScrollJourney from "@/components/home/InfiniteScrollJourney";
 import MonumentalFooter from "@/components/home/MonumentalFooter";
 import SignatureFan from "@/components/home/SignatureFan";
 
@@ -16,16 +16,26 @@ export default function HomeExperience() {
     });
   }, []);
 
-  const selectServiceForBooking = useCallback((serviceId: string) => {
-    setPresetService(serviceId);
-    requestAnimationFrame(() => {
-      scrollToBooking();
+  const scrollToServices = useCallback(() => {
+    document.getElementById("servicii")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
     });
-  }, [scrollToBooking]);
+  }, []);
+
+  const selectServiceForBooking = useCallback(
+    (serviceId: string) => {
+      setPresetService(serviceId);
+      requestAnimationFrame(() => {
+        scrollToBooking();
+      });
+    },
+    [scrollToBooking],
+  );
 
   return (
     <>
-      <CinematicDoorHero onSkipToBooking={scrollToBooking} />
+      <InfiniteScrollJourney onSkipToServices={scrollToServices} />
       <SignatureFan onSelectService={selectServiceForBooking} />
       <HomeBookingSection presetService={presetService} />
       <MonumentalFooter onBook={scrollToBooking} />

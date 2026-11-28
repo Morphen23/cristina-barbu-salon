@@ -162,9 +162,6 @@ export default function BookingForm({
     setDirection(dir);
     setStep(next);
     setError(null);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
   }
 
   function goNext() {

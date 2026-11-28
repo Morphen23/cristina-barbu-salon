@@ -81,8 +81,9 @@ export default function InfiniteScrollJourney({
 }: InfiniteScrollJourneyProps) {
   const containerRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const scrubRaf = useRef(0);
-  const pendingTime = useRef(0);
+  const targetScrub = useRef(0);
+  const rewindLock = useRef(false);
+  const rewindTimeout = useRef(0);
   const [progressPct, setProgressPct] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
   const compact = useIsCompact();
@@ -94,11 +95,13 @@ export default function InfiniteScrollJourney({
     offset: ["start start", "end end"],
   });
 
+  /** Spring cinematografic — urmarește poziția, fără salturi. */
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 240,
-    damping: 38,
-    mass: 0.22,
-    restDelta: 0.0005,
+    stiffness: 70,
+    damping: 26,
+    mass: 0.55,
+    restDelta: 0.0001,
+    restSpeed: 0.0001,
   });
 
   useEffect(() => {
@@ -112,8 +115,10 @@ export default function InfiniteScrollJourney({
     video.setAttribute("playsinline", "true");
     video.setAttribute("webkit-playsinline", "true");
     video.muted = true;
+    video.playsInline = true;
     video.preload = "auto";
-    // Kick decode on iOS without audible playback
+    video.defaultPlaybackRate = 1;
+
     const kick = video.play();
     if (kick) {
       kick
@@ -124,9 +129,14 @@ export default function InfiniteScrollJourney({
         .catch(() => markReady());
     }
 
+    const unlockRewind = () => {
+      rewindLock.current = false;
+    };
+    video.addEventListener("seeked", unlockRewind);
     video.addEventListener("loadeddata", markReady);
     video.addEventListener("canplay", markReady);
     return () => {
+      video.removeEventListener("seeked", unlockRewind);
       video.removeEventListener("loadeddata", markReady);
       video.removeEventListener("canplay", markReady);
     };
@@ -134,29 +144,84 @@ export default function InfiniteScrollJourney({
 
   useMotionValueEvent(smooth, "change", (v) => {
     setProgressPct(Math.round(v * 100));
-
-    const video = videoRef.current;
-    if (!video || !videoReady) return;
-    if (!Number.isFinite(video.duration) || video.duration <= 0) return;
-
     const span = ORBITAL_180.scrubTo - ORBITAL_180.scrubFrom;
-    const t = Math.min(1, Math.max(0, (v - ORBITAL_180.scrubFrom) / span));
-    pendingTime.current = t * Math.max(0, video.duration - 0.05);
+    targetScrub.current = Math.min(
+      1,
+      Math.max(0, (v - ORBITAL_180.scrubFrom) / span),
+    );
+  });
 
-    if (scrubRaf.current) return;
-    scrubRaf.current = requestAnimationFrame(() => {
-      scrubRaf.current = 0;
-      const el = videoRef.current;
-      if (!el) return;
-      if (Math.abs(el.currentTime - pendingTime.current) > 0.04) {
-        try {
-          el.currentTime = pendingTime.current;
-        } catch {
-          /* iOS may reject mid-seek */
+  /**
+   * Sync tip filmare: pe scroll înainte lăsăm decoder-ul să ruleze frame-uri
+   * (play + playbackRate), nu seek — deci nu se mai „framează”.
+   * Seek doar când dai înapoi (inevitabil).
+   */
+  useEffect(() => {
+    let alive = true;
+    let raf = 0;
+
+    const tick = () => {
+      if (!alive) return;
+      const video = videoRef.current;
+
+      if (
+        video &&
+        videoReady &&
+        Number.isFinite(video.duration) &&
+        video.duration > 0.2
+      ) {
+        const end = Math.max(0.05, video.duration - 0.05);
+        const want = targetScrub.current * end;
+        const cur = video.currentTime;
+        const diff = want - cur;
+
+        // În afara actului orbital — pauză liniștită
+        if (targetScrub.current <= 0.001) {
+          if (!video.paused) video.pause();
+          video.playbackRate = 1;
+        } else if (diff > 0.045 && !rewindLock.current) {
+          // Înapoi față de target: redăm înainte ca pe film
+          const rate = Math.min(2.2, Math.max(0.55, 0.7 + diff * 1.8));
+          video.playbackRate = rate;
+          if (video.paused) {
+            const p = video.play();
+            if (p) p.catch(() => {});
+          }
+          // Dacă am trecut ușor peste, frânăm
+          if (cur > want + 0.03 && !video.paused) {
+            video.pause();
+          }
+        } else if (diff < -0.18 && !rewindLock.current) {
+          // Scroll înapoi — un singur seek rar (nu la fiecare frame)
+          rewindLock.current = true;
+          video.pause();
+          video.playbackRate = 1;
+          try {
+            video.currentTime = Math.max(0, want);
+          } catch {
+            rewindLock.current = false;
+          }
+          window.clearTimeout(rewindTimeout.current);
+          rewindTimeout.current = window.setTimeout(() => {
+            rewindLock.current = false;
+          }, 220);
+        } else if (Math.abs(diff) <= 0.045) {
+          // Pe cadru — pauză, fără seek (păstrează frame-ul curent din film)
+          if (!video.paused) video.pause();
+          video.playbackRate = 1;
         }
       }
-    });
-  });
+
+      raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
+    return () => {
+      alive = false;
+      cancelAnimationFrame(raf);
+      window.clearTimeout(rewindTimeout.current);
+    };
+  }, [videoReady]);
 
   /* ── Act 1 · Door 0% → 22% ─────────────────────────────── */
   const doorRotate = useTransform(smooth, [0, 0.18], [0, -95]);
@@ -176,23 +241,33 @@ export default function InfiniteScrollJourney({
     [0.12, 0.18, 0.66, 0.78],
     [0, 1, 1, 0],
   );
+  /** Cameră orbitală cu ease sinusoidal — mișcare de film, nu liniară „robotică”. */
   const orbitalRotateY = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 5 : 8;
-    if (v <= 0.18) return -amp;
-    if (v >= 0.52) return amp;
-    if (v < 0.35) {
-      return -amp + ((v - 0.18) / 0.17) * amp;
-    }
-    return ((v - 0.35) / 0.17) * amp;
+    const amp = compactRef.current ? 14 : 22;
+    const from = ORBITAL_180.scrubFrom;
+    const to = ORBITAL_180.scrubTo;
+    if (v <= from) return -amp;
+    if (v >= to) return amp;
+    const t = (v - from) / (to - from);
+    const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+    return -amp + eased * (amp * 2);
   });
   const orbitalX = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 6 : 12;
-    if (v <= 0.18) return -amp;
-    if (v >= 0.52) return amp;
-    if (v < 0.35) {
-      return -amp + ((v - 0.18) / 0.17) * amp;
-    }
-    return ((v - 0.35) / 0.17) * amp;
+    const amp = compactRef.current ? 8 : 14;
+    const from = ORBITAL_180.scrubFrom;
+    const to = ORBITAL_180.scrubTo;
+    if (v <= from) return -amp;
+    if (v >= to) return amp;
+    const t = (v - from) / (to - from);
+    const eased = 0.5 - 0.5 * Math.cos(Math.PI * t);
+    return -amp + eased * (amp * 2);
+  });
+  const orbitalY = useTransform(smooth, (v) => {
+    const from = ORBITAL_180.scrubFrom;
+    const to = ORBITAL_180.scrubTo;
+    if (v <= from || v >= to) return 0;
+    const t = (v - from) / (to - from);
+    return Math.sin(t * Math.PI) * (compactRef.current ? -6 : -10);
   });
   const orbitalTitleOpacity = useTransform(
     smooth,
@@ -226,6 +301,7 @@ export default function InfiniteScrollJourney({
 
   return (
     <section
+      id="top"
       ref={containerRef}
       className="relative z-0 h-[min(460vh,5200px)] w-full bg-[#0D0B0A] max-md:h-[380vh]"
       aria-label="Infinite Scroll Journey Color & Balayage"
@@ -335,6 +411,7 @@ export default function InfiniteScrollJourney({
             style={{
               rotateY: orbitalRotateY,
               x: orbitalX,
+              y: orbitalY,
               scale: diveScale,
               transformOrigin: "50% 38%",
               ...gpu,
@@ -356,7 +433,7 @@ export default function InfiniteScrollJourney({
               preload="auto"
               disablePictureInPicture
               controls={false}
-              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+              className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${
                 videoReady ? "opacity-100" : "opacity-0"
               }`}
               aria-label="Orbită 180° pe model balayage"
@@ -365,7 +442,7 @@ export default function InfiniteScrollJourney({
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(13,11,10,0.12) 0%, transparent 30%, transparent 70%, rgba(13,11,10,0.45) 100%)",
+                  "linear-gradient(180deg, rgba(13,11,10,0.1) 0%, transparent 32%, transparent 72%, rgba(13,11,10,0.4) 100%)",
               }}
             />
           </motion.div>

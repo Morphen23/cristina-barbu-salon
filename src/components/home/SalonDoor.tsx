@@ -103,15 +103,27 @@ export default function SalonDoor({ leafRotateY }: SalonDoorProps) {
             />
             <text
               x="160"
-              y="220"
+              y="208"
               textAnchor="middle"
               fill="#C8A97E"
-              fontSize="11"
+              fontSize="9"
               fontFamily="Georgia, serif"
-              letterSpacing="4"
-              opacity="0.7"
+              letterSpacing="3.5"
+              opacity="0.75"
             >
-              STRW
+              {"COLOR &"}
+            </text>
+            <text
+              x="160"
+              y="226"
+              textAnchor="middle"
+              fill="#C8A97E"
+              fontSize="9"
+              fontFamily="Georgia, serif"
+              letterSpacing="2.5"
+              opacity="0.75"
+            >
+              BALAYAGE
             </text>
           </g>
         </svg>

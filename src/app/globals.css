@@ -24,8 +24,8 @@
   --duration-page: 0.55s;
   --duration-float: 0.75s;
   --duration-hover: 0.5s;
-  --font-sans: var(--font-sans-ui);
-  --font-display: var(--font-display-serif);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
 }
 
 @theme inline {
@@ -41,8 +41,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
-  --font-sans: var(--font-sans-ui);
-  --font-display: var(--font-display-serif);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
 }
 
 @keyframes soft-fade-in {

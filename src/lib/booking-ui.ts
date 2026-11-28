@@ -55,7 +55,7 @@ export const stylists: Stylist[] = [
   {
     id: "cristina",
     name: "Cristina Barbu",
-    role: "Colorist & fondatoare STRW Studio",
+    role: "Colorist & fondatoare Color & Balayage",
     bio: "Specialistă color & balayage — rezultate naturale, luminoase, gândite pe măsură.",
     initials: "CB",
   },
@@ -64,7 +64,7 @@ export const stylists: Stylist[] = [
 export function getServiceVisual(serviceId: string): ServiceVisual {
   return (
     serviceVisuals[serviceId] ?? {
-      caption: "Experiență STRW Studio",
+      caption: "Experiență Color & Balayage",
       mood: "by Cristina Barbu",
     }
   );

@@ -1,158 +1,239 @@
 "use client";
 
-import { motion, useInView } from "framer-motion";
-import { useRef, useState } from "react";
 import {
-  formatServicePrice,
-  getServiceById,
-  signaturePillars,
-  type SignaturePillar,
-} from "@/lib/config";
+  AnimatePresence,
+  LayoutGroup,
+  motion,
+  useInView,
+} from "framer-motion";
 import Link from "next/link";
+import { useCallback, useRef, useState } from "react";
+import ServiceCinemaStage from "@/components/home/ServiceCinemaStage";
+import { signaturePillars, type SignaturePillar } from "@/lib/config";
 
 type SignatureFanProps = {
   onSelectService: (serviceId: string) => void;
 };
 
-function SignatureCard({
+const spring = { type: "spring" as const, stiffness: 260, damping: 28 };
+
+function FanCard({
   pillar,
-  selected,
-  onSelect,
-  onChooseService,
+  index,
+  hovered,
+  dimmed,
+  layoutId,
+  onHover,
+  onLeave,
+  onOpen,
 }: {
   pillar: SignaturePillar;
-  selected: boolean;
-  onSelect: () => void;
-  onChooseService: (id: string) => void;
+  index: number;
+  hovered: boolean;
+  dimmed: boolean;
+  layoutId?: string;
+  onHover: () => void;
+  onLeave: () => void;
+  onOpen: () => void;
 }) {
-  const services = pillar.serviceIds
-    .map((id) => getServiceById(id))
-    .filter(Boolean);
-
   return (
-    <motion.article
-      layout
-      onClick={onSelect}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") onSelect();
-      }}
-      role="button"
-      tabIndex={0}
-      className={`group relative w-full max-w-[15.5rem] cursor-pointer border bg-ivory/90 p-5 shadow-[0_18px_50px_rgba(20,17,15,0.08)] backdrop-blur-sm transition-colors sm:max-w-[16.5rem] sm:p-6 ${
-        selected
-          ? "z-20 -translate-y-4 border-champagne shadow-[0_28px_60px_rgba(20,17,15,0.14)]"
-          : "border-espresso/10 hover:border-champagne/50"
-      } md:w-[16.5rem]`}
+    <motion.button
+      type="button"
+      layoutId={layoutId}
+      onMouseEnter={onHover}
+      onMouseLeave={onLeave}
+      onFocus={onHover}
+      onBlur={onLeave}
+      onClick={onOpen}
+      className="group relative w-full max-w-[16.5rem] cursor-pointer border border-espresso/10 bg-ivory/90 p-5 text-left shadow-[0_18px_50px_rgba(20,17,15,0.08)] backdrop-blur-sm sm:p-6 md:w-[15.5rem] lg:w-[16.5rem]"
+      style={{ transformOrigin: "50% 100%" }}
       animate={{
-        y: selected ? -16 : 0,
-        rotate: selected ? 0 : pillar.desktopRotate,
+        rotate: hovered ? 0 : pillar.desktopRotate,
+        y: hovered ? -18 : 0,
+        opacity: dimmed ? 0.55 : 1,
+        filter: dimmed ? "blur(1px)" : "blur(0px)",
+        borderColor: hovered
+          ? "rgba(200, 169, 126, 0.65)"
+          : "rgba(20, 17, 15, 0.1)",
       }}
-      transition={{ type: "spring", stiffness: 280, damping: 26 }}
+      transition={spring}
+      whileTap={{ scale: 0.98 }}
     >
+      <span
+        className="pointer-events-none absolute inset-x-0 -top-px h-px opacity-0 transition-opacity group-hover:opacity-100"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent, rgba(212,175,55,0.85), transparent)",
+        }}
+        aria-hidden
+      />
       <p className="text-[0.58rem] uppercase tracking-[0.22em] text-champagne">
-        {pillar.tagline}
+        0{index + 1} · {pillar.tagline}
       </p>
-      <h3 className="mt-3 font-display text-xl leading-tight text-espresso sm:text-2xl">
+      <h3 className="mt-3 font-display text-[1.35rem] leading-[1.12] text-espresso sm:text-2xl">
         {pillar.title}
       </h3>
       <p className="mt-3 text-xs leading-relaxed text-espresso/65 sm:text-sm">
         {pillar.description}
       </p>
-      <p className="mt-4 text-[0.65rem] uppercase tracking-[0.14em] text-espresso/50">
-        de la {pillar.priceHint}
-      </p>
-
-      <motion.div
-        initial={false}
-        animate={{ height: selected ? "auto" : 0, opacity: selected ? 1 : 0 }}
-        className="overflow-hidden"
-      >
-        <ul className="mt-4 space-y-2 border-t border-espresso/10 pt-4 text-xs text-espresso/75">
-          {services.map((svc) => (
-            <li key={svc!.id} className="flex justify-between gap-2">
-              <span>{svc!.name}</span>
-              <span className="shrink-0 text-champagne">
-                {formatServicePrice(svc!)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onChooseService(pillar.defaultServiceId);
-          }}
-          className="mt-5 w-full border border-espresso bg-espresso py-3 text-[0.62rem] uppercase tracking-[0.18em] text-ivory transition-opacity hover:opacity-90"
-        >
-          Programează acest serviciu
-        </button>
-      </motion.div>
-    </motion.article>
+      <div className="mt-5 flex items-end justify-between gap-3 border-t border-espresso/10 pt-4">
+        <p className="text-[0.62rem] uppercase tracking-[0.14em] text-espresso/45">
+          {pillar.priceHint}
+        </p>
+        <span className="text-[0.58rem] uppercase tracking-[0.16em] text-champagne opacity-0 transition-opacity group-hover:opacity-100">
+          Deschide →
+        </span>
+      </div>
+    </motion.button>
   );
 }
 
 export default function SignatureFan({ onSelectService }: SignatureFanProps) {
   const ref = useRef<HTMLElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-12% 0px" });
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const inView = useInView(ref, { once: true, margin: "-10% 0px" });
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [layoutSourceId, setLayoutSourceId] = useState<string | null>(null);
+
+  const activeAmbient =
+    signaturePillars.find((p) => p.id === (hoveredId ?? openId)) ?? null;
+
+  const handleBook = useCallback(
+    (serviceId: string) => {
+      onSelectService(serviceId);
+    },
+    [onSelectService],
+  );
+
+  const openStage = (id: string) => {
+    setLayoutSourceId(id);
+    setOpenId(id);
+    setHoveredId(null);
+  };
+
+  const closeStage = () => {
+    setOpenId(null);
+    setLayoutSourceId(null);
+  };
+
+  const sharedLayoutId = layoutSourceId
+    ? `service-stage-${layoutSourceId}`
+    : undefined;
 
   return (
-    <section
-      ref={ref}
-      className="relative -mt-px bg-ivory px-4 pb-24 pt-12 sm:px-8 sm:pb-32 sm:pt-16 md:px-10"
-      id="semnaturi"
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 32 }}
-        animate={inView ? { opacity: 1, y: 0 } : {}}
-        transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-        className="mx-auto max-w-6xl text-center"
+    <LayoutGroup>
+      <section
+        ref={ref}
+        id="servicii"
+        className="relative -mt-px overflow-hidden bg-ivory px-4 pb-24 pt-12 sm:px-8 sm:pb-32 sm:pt-16 md:px-10"
       >
-        <p className="text-[0.62rem] uppercase tracking-[0.34em] text-champagne">
-          Semnături STRW
-        </p>
-        <h2 className="mt-4 font-display text-4xl text-espresso sm:text-5xl md:text-6xl">
-          Patru Semnături. Un Singur Stil.
-        </h2>
-        <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-espresso/65 sm:text-base">
-          Alege disciplina care te definește — apoi continuă direct la programare
-          cu serviciul preselectat.
-        </p>
-      </motion.div>
+        <motion.div
+          className="pointer-events-none absolute inset-0"
+          animate={{
+            background: activeAmbient
+              ? `
+                radial-gradient(ellipse 55% 45% at 50% 35%, ${activeAmbient.ambient}, transparent 70%),
+                radial-gradient(ellipse 40% 35% at 70% 70%, ${activeAmbient.ambientSoft}, transparent 65%),
+                #FAF7F2
+              `
+              : `
+                radial-gradient(ellipse 50% 40% at 50% 20%, rgba(200,169,126,0.12), transparent 65%),
+                #FAF7F2
+              `,
+          }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          aria-hidden
+        />
 
-      <div className="mx-auto mt-14 flex max-w-6xl flex-col items-center gap-5 md:mt-20 md:flex-row md:items-end md:justify-center md:gap-4 lg:gap-6">
-        {signaturePillars.map((pillar, index) => (
-          <motion.div
-            key={pillar.id}
-            initial={{ opacity: 0, y: 40 }}
-            animate={inView ? { opacity: 1, y: 0 } : {}}
-            transition={{
-              delay: 0.08 * index,
-              duration: 0.75,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="w-full flex justify-center md:w-auto"
+        <motion.div
+          initial={{ opacity: 0, y: 32 }}
+          animate={inView ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto max-w-6xl text-center"
+        >
+          <p className="text-[0.62rem] uppercase tracking-[0.34em] text-champagne">
+            Semnături Color &amp; Balayage
+          </p>
+          <h2 className="mt-4 font-display text-4xl text-espresso sm:text-5xl md:text-6xl">
+            Patru Semnături. Un Singur Stil.
+          </h2>
+          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-espresso/65 sm:text-base">
+            Evantai editorial — treci peste o disciplină, lumina se schimbă. Click
+            pentru scena cinematică: before &amp; after, ritual și rezervare.
+          </p>
+        </motion.div>
+
+        <div className="relative mx-auto mt-14 flex max-w-6xl flex-col items-center gap-5 md:mt-20 md:flex-row md:items-end md:justify-center md:gap-3 lg:gap-5">
+          {signaturePillars.map((pillar, index) => {
+            const isSource = layoutSourceId === pillar.id && Boolean(openId);
+
+            return (
+              <motion.div
+                key={pillar.id}
+                initial={{ opacity: 0, y: 48 }}
+                animate={inView ? { opacity: 1, y: 0 } : {}}
+                transition={{
+                  delay: 0.1 * index,
+                  duration: 0.8,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="flex w-full justify-center md:w-auto"
+                style={{
+                  zIndex:
+                    hoveredId === pillar.id || isSource
+                      ? 20
+                      : 10 - Math.abs(index - 1.5),
+                }}
+              >
+                {isSource ? (
+                  <div
+                    className="invisible h-[15.5rem] w-full max-w-[16.5rem] md:w-[15.5rem] lg:w-[16.5rem]"
+                    aria-hidden
+                  />
+                ) : (
+                  <FanCard
+                    pillar={pillar}
+                    index={index}
+                    hovered={hoveredId === pillar.id}
+                    dimmed={Boolean(hoveredId && hoveredId !== pillar.id)}
+                    layoutId={
+                      !openId ? `service-stage-${pillar.id}` : undefined
+                    }
+                    onHover={() => {
+                      if (!openId) setHoveredId(pillar.id);
+                    }}
+                    onLeave={() => setHoveredId(null)}
+                    onOpen={() => openStage(pillar.id)}
+                  />
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+
+        <p className="relative mx-auto mt-10 max-w-lg text-center text-xs text-espresso/45">
+          Listă detaliată și durate pe pagina{" "}
+          <Link
+            href="/servicii"
+            className="text-champagne underline-offset-4 hover:underline"
           >
-            <SignatureCard
-              pillar={pillar}
-              selected={activeId === pillar.id}
-              onSelect={() =>
-                setActiveId((cur) => (cur === pillar.id ? null : pillar.id))
-              }
-              onChooseService={onSelectService}
-            />
-          </motion.div>
-        ))}
-      </div>
+            Servicii
+          </Link>
+          .
+        </p>
+      </section>
 
-      <p className="mx-auto mt-10 max-w-lg text-center text-xs text-espresso/45">
-        Listă detaliată și durate pe pagina{" "}
-        <Link href="/servicii" className="text-champagne underline-offset-4 hover:underline">
-          Servicii
-        </Link>
-        .
-      </p>
-    </section>
+      <AnimatePresence>
+        {openId && sharedLayoutId ? (
+          <ServiceCinemaStage
+            pillarId={openId}
+            layoutId={sharedLayoutId}
+            onClose={closeStage}
+            onNavigate={setOpenId}
+            onBook={handleBook}
+          />
+        ) : null}
+      </AnimatePresence>
+    </LayoutGroup>
   );
 }

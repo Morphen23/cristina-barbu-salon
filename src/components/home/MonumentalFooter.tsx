@@ -15,7 +15,7 @@ export default function MonumentalFooter({ onBook }: MonumentalFooterProps) {
           style={{ fontSize: "clamp(3.5rem, 14vw, 11rem)" }}
           aria-hidden
         >
-          STRW STUDIO
+          COLOR &amp; BALAYAGE
         </p>
 
         <div className="relative z-10 -mt-10 flex flex-col items-center sm:-mt-14">
@@ -31,7 +31,7 @@ export default function MonumentalFooter({ onBook }: MonumentalFooterProps) {
         </div>
 
         <p className="mt-14 text-center text-[0.58rem] uppercase tracking-[0.2em] text-espresso/40">
-          © {new Date().getFullYear()} STRW Studio · București
+          © {new Date().getFullYear()} Color &amp; Balayage · București
         </p>
       </div>
     </footer>

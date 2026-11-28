@@ -49,7 +49,7 @@ export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHero
     <section
       ref={containerRef}
       className="cinematic-door-root relative z-0 h-[175vh] w-full bg-[#0D0B0A]"
-      aria-label="Deschidere cinematică STRW Studio"
+      aria-label="Deschidere cinematică Color & Balayage"
     >
       <div className="sticky top-0 left-0 h-screen w-full overflow-hidden bg-[#0D0B0A]">
         {/* Hero real — doar transform + opacity (GPU) */}

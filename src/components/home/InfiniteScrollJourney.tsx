@@ -24,10 +24,10 @@ type InfiniteScrollJourneyProps = {
  * Cadrele: /public/images/orbital-frames/frame-001…048.jpg
  */
 export const ORBITAL_180 = {
-  poster: "/images/orbital-frames/frame-001.jpg",
+  poster: "/images/orbital-frames/frame-001.webp",
   /** Interval de scroll unde treci prin toate cadrele (down = înainte, up = înapoi) */
-  scrubFrom: 0.17,
-  scrubTo: 0.55,
+  scrubFrom: 0.16,
+  scrubTo: 0.58,
 } as const;
 
 const gpu = { willChange: "transform, opacity" } as const;
@@ -89,11 +89,11 @@ export default function InfiniteScrollJourney({
     offset: ["start start", "end end"],
   });
 
-  /** Spring — poziție de scroll → cadru (down/up = înainte/înapoi în secvență). */
+  /** Spring strâns — urmează scroll-ul, scrub-ul pe canvas face lerp între cadre. */
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 110,
-    damping: 30,
-    mass: 0.4,
+    stiffness: 160,
+    damping: 32,
+    mass: 0.28,
     restDelta: 0.0001,
     restSpeed: 0.0001,
   });

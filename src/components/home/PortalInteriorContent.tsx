@@ -1,79 +1,64 @@
 "use client";
 
-import { signaturePillars } from "@/lib/config";
-import type { MotionValue } from "framer-motion";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { salon } from "@/lib/config";
 
 type PortalInteriorContentProps = {
-  decorOpacity?: MotionValue<number>;
+  onBook: () => void;
 };
 
-/** Conținut dezvăluit doar prin golul ușii — hero + previzualizare servicii. */
-export default function PortalInteriorContent({
-  decorOpacity,
-}: PortalInteriorContentProps) {
+/** Hero luminos din spatele ușii — static; animările sunt doar pe părinte (GPU). */
+export default function PortalInteriorContent({ onBook }: PortalInteriorContentProps) {
   return (
-    <div className="relative flex min-h-screen w-full flex-col items-center justify-center px-4 py-24 sm:px-8">
-      <motion.div
+    <div className="relative flex h-full min-h-screen w-full flex-col items-center justify-center px-4 py-20 sm:px-8">
+      <div
         className="absolute inset-0"
-        style={{ opacity: decorOpacity ?? 1 }}
-      >
-        <div
-          className="absolute inset-0"
-          style={{
-            background: `
-              radial-gradient(ellipse 90% 70% at 50% 42%, rgba(255, 232, 198, 0.95) 0%, rgba(250, 247, 242, 0.92) 40%, #f3ebe0 100%),
-              linear-gradient(165deg, #faf7f2 0%, #f3e8d8 50%, #e8d9c4 100%)
-            `,
-          }}
-        />
-        <div
-          className="absolute inset-0 opacity-70"
-          style={{
-            background:
-              "radial-gradient(circle at 28% 36%, rgba(200, 169, 126, 0.3), transparent 45%), radial-gradient(circle at 74% 62%, rgba(255, 210, 160, 0.22), transparent 40%)",
-          }}
-        />
-      </motion.div>
+        aria-hidden
+        style={{
+          background: `
+            radial-gradient(ellipse 88% 68% at 50% 40%, rgba(255, 232, 198, 0.98) 0%, rgba(250, 247, 242, 0.96) 42%, #f0e6d8 100%),
+            linear-gradient(168deg, #faf7f2 0%, #f3e8d8 48%, #e5d5c0 100%)
+          `,
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-80"
+        aria-hidden
+        style={{
+          background:
+            "radial-gradient(circle at 26% 34%, rgba(200, 169, 126, 0.28), transparent 44%), radial-gradient(circle at 76% 58%, rgba(255, 210, 160, 0.2), transparent 42%)",
+        }}
+      />
 
-      <motion.div
-        className="relative z-10 mx-auto w-full max-w-5xl text-center"
-        style={{ opacity: decorOpacity ?? 1 }}
-      >
-        <p className="text-[0.62rem] uppercase tracking-[0.42em] text-champagne">
-          STRW Studio
+      <div className="relative z-10 mx-auto max-w-3xl text-center">
+        <p className="text-[0.62rem] uppercase tracking-[0.4em] text-champagne">
+          Color &amp; Balayage · București
         </p>
-        <h2 className="mt-5 font-display text-[clamp(1.85rem,5.2vw,3.5rem)] leading-[1.08] text-espresso">
-          Hair Artistry &amp; Balayage
+        <h2 className="mt-4 font-display text-[clamp(2rem,5.5vw,3.75rem)] leading-[1.06] text-espresso">
+          {salon.name}
         </h2>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-espresso/65 sm:text-base">
-          Atelier editorial · lumină caldă, nuanțe naturale, rezultate impecabile.
+        <p className="mt-2 text-sm uppercase tracking-[0.22em] text-espresso/55">
+          {salon.byline}
         </p>
-      </motion.div>
-
-      <motion.div
-        className="relative z-10 mx-auto mt-14 w-full max-w-5xl"
-        style={{ opacity: decorOpacity ?? 1 }}
-      >
-        <p className="mb-6 text-center text-[0.6rem] uppercase tracking-[0.32em] text-champagne">
-          Patru semnături
+        <p className="mx-auto mt-6 max-w-lg text-sm leading-relaxed text-espresso/70 sm:text-base">
+          {salon.description}
         </p>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-          {signaturePillars.map((pillar) => (
-            <div
-              key={pillar.id}
-              className="border border-espresso/10 bg-ivory/80 px-3 py-4 text-center shadow-sm sm:px-4 sm:py-5"
-            >
-              <p className="font-display text-sm text-espresso sm:text-base">
-                {pillar.title}
-              </p>
-              <p className="mt-1 text-[0.58rem] uppercase tracking-[0.12em] text-espresso/45">
-                {pillar.priceHint}
-              </p>
-            </div>
-          ))}
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={onBook}
+            className="btn-premium border border-espresso bg-espresso px-10 py-4 text-[0.65rem] uppercase tracking-[0.2em] text-ivory"
+          >
+            Programează-te acum
+          </button>
+          <Link
+            href="/servicii"
+            className="btn-premium border border-espresso/25 px-10 py-4 text-[0.65rem] uppercase tracking-[0.2em] text-espresso"
+          >
+            Vezi serviciile
+          </Link>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

@@ -15,6 +15,10 @@ type CinematicDoorHeroProps = {
   onSkipToBooking: () => void;
 };
 
+const gpuLayerStyle = {
+  willChange: "transform, opacity",
+} as const;
+
 export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHeroProps) {
   const containerRef = useRef<HTMLElement>(null);
 
@@ -24,71 +28,65 @@ export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHero
   });
 
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 120,
-    damping: 24,
-    restDelta: 0.001,
+    stiffness: 300,
+    damping: 35,
+    mass: 0.2,
+    restDelta: 0.0005,
   });
 
-  const doorRotate = useTransform(smooth, [0, 0.4], [0, -105]);
-  const doorFrameScale = useTransform(smooth, [0, 0.4, 0.85], [1, 1, 8.5]);
-  const doorOpacity = useTransform(smooth, [0.85, 1], [1, 0]);
+  const doorRotate = useTransform(smooth, [0, 0.3], [0, -95]);
+  const doorFrameScale = useTransform(smooth, [0.2, 0.65], [1, 6]);
+  const doorLayerOpacity = useTransform(smooth, [0.35, 0.65], [1, 0]);
+
+  const interiorScale = useTransform(smooth, [0, 0.6], [0.92, 1]);
+  const interiorOpacity = useTransform(smooth, [0.05, 0.22], [0, 1]);
+  const heroCopyOpacity = useTransform(smooth, [0, 0.12], [1, 0]);
   const doorPointerEvents = useTransform(smooth, (p) =>
-    p > 0.8 ? "none" : "auto",
+    p > 0.65 ? "none" : "auto",
   );
-
-  const clipPath = useTransform(
-    smooth,
-    [0, 0.05, 0.22, 0.4, 0.85],
-    [
-      "inset(50% 50% 50% 50%)",
-      "inset(46% 48% 42% 48%)",
-      "inset(40% 42% 36% 42%)",
-      "inset(34% 36% 30% 36%)",
-      "inset(0% 0% 0% 0%)",
-    ],
-  );
-
-  const interiorDecorOpacity = useTransform(smooth, [0, 0.12, 0.28], [0, 0, 1]);
-  const heroCopyOpacity = useTransform(smooth, [0, 0.22], [1, 0]);
 
   return (
     <section
       ref={containerRef}
-      className="cinematic-door-root relative z-0 h-[300vh] w-full bg-[#0D0B0A]"
+      className="cinematic-door-root relative z-0 h-[175vh] w-full bg-[#0D0B0A]"
       aria-label="Deschidere cinematică STRW Studio"
     >
       <div className="sticky top-0 left-0 h-screen w-full overflow-hidden bg-[#0D0B0A]">
-        {/* Conținut mascat — vizibil doar prin clip + golul ușii */}
+        {/* Hero real — doar transform + opacity (GPU) */}
         <motion.div
-          className="absolute inset-0 z-10 overflow-hidden"
-          style={{ clipPath }}
+          className="absolute inset-0 z-10 origin-center"
+          style={{
+            scale: interiorScale,
+            opacity: interiorOpacity,
+            ...gpuLayerStyle,
+          }}
         >
-          <PortalInteriorContent decorOpacity={interiorDecorOpacity} />
+          <PortalInteriorContent onBook={onSkipToBooking} />
         </motion.div>
 
-        {/* Ansamblu ușă — zoom + fade */}
+        {/* Ușă 3D — rotateY pe canat, scale + opacity pe ansamblu */}
         <motion.div
           className="absolute inset-0 z-20 flex items-center justify-center [perspective:1400px]"
           style={{
             scale: doorFrameScale,
-            opacity: doorOpacity,
+            opacity: doorLayerOpacity,
             pointerEvents: doorPointerEvents,
             transformOrigin: "50% 50%",
+            ...gpuLayerStyle,
           }}
         >
           <SalonDoor leafRotateY={doorRotate} />
         </motion.div>
 
-        {/* Nume salon pe ecranul curat (exterior) */}
         <motion.div
           className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[30] px-6 pb-8 text-center sm:bottom-12"
-          style={{ opacity: heroCopyOpacity }}
+          style={{ opacity: heroCopyOpacity, ...gpuLayerStyle }}
         >
           <p className="text-[0.6rem] uppercase tracking-[0.32em] text-champagne/90">
             {salon.byline}
           </p>
           <h1 className="mt-3 font-display text-4xl text-[#FAF7F2] sm:text-5xl md:text-6xl">
-            {salon.name}
+            Color &amp; Balayage
           </h1>
         </motion.div>
 

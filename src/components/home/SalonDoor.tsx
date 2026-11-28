@@ -56,6 +56,7 @@ export default function SalonDoor({ leafRotateY }: SalonDoorProps) {
         style={{
           rotateY: leafRotateY ?? 0,
           transformOrigin: "left center",
+          willChange: "transform",
         }}
       >
         <svg

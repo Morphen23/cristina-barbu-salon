@@ -100,7 +100,7 @@ export default function SignatureFan({ onSelectService }: SignatureFanProps) {
   return (
     <section
       ref={ref}
-      className="relative bg-ivory px-4 pb-24 pt-16 sm:px-8 sm:pb-32 sm:pt-20 md:px-10"
+      className="relative -mt-px bg-ivory px-4 pb-24 pt-12 sm:px-8 sm:pb-32 sm:pt-16 md:px-10"
       id="semnaturi"
     >
       <motion.div

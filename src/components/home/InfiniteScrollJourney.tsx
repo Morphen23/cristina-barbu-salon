@@ -25,8 +25,9 @@ type InfiniteScrollJourneyProps = {
 export const ORBITAL_180 = {
   src: "/images/orbital-180.mp4",
   poster: "/images/orbital-semi.jpg",
-  fallback: "/images/orbital-back.jpg",
-  /** Interval de scroll unde video-ul e scrub-uit 0→1 */
+  /** Același unghi ca startul clipului — nu „spate” sub video (părea inversat pe mobil). */
+  fallback: "/images/orbital-semi.jpg",
+  /** Interval unde rulează clipul + camera orbitală */
   scrubFrom: 0.18,
   scrubTo: 0.52,
 } as const;
@@ -67,7 +68,7 @@ function usePointerWhenVisible(opacity: MotionValue<number>, threshold = 0.04) {
 function useIsCompact() {
   const [compact, setCompact] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(max-width: 768px)");
+    const mq = window.matchMedia("(max-width: 768px), (pointer: coarse)");
     const sync = () => setCompact(mq.matches);
     sync();
     mq.addEventListener("change", sync);
@@ -81,9 +82,7 @@ export default function InfiniteScrollJourney({
 }: InfiniteScrollJourneyProps) {
   const containerRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const targetScrub = useRef(0);
-  const rewindLock = useRef(false);
-  const rewindTimeout = useRef(0);
+  const orbitalPlaying = useRef(false);
   const [progressPct, setProgressPct] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
   const compact = useIsCompact();
@@ -95,11 +94,11 @@ export default function InfiniteScrollJourney({
     offset: ["start start", "end end"],
   });
 
-  /** Spring cinematografic — urmarește poziția, fără salturi. */
+  /** Spring cinematografic — doar pentru cameră / opacity (nu pentru seek video). */
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 70,
-    damping: 26,
-    mass: 0.55,
+    stiffness: 90,
+    damping: 28,
+    mass: 0.45,
     restDelta: 0.0001,
     restSpeed: 0.0001,
   });
@@ -117,111 +116,62 @@ export default function InfiniteScrollJourney({
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.defaultPlaybackRate = 1;
+    video.loop = true;
+    video.playbackRate = 1;
 
+    // Unlock decode pe iOS
     const kick = video.play();
     if (kick) {
       kick
         .then(() => {
           video.pause();
+          video.currentTime = 0;
           markReady();
         })
         .catch(() => markReady());
     }
 
-    const unlockRewind = () => {
-      rewindLock.current = false;
-    };
-    video.addEventListener("seeked", unlockRewind);
     video.addEventListener("loadeddata", markReady);
     video.addEventListener("canplay", markReady);
     return () => {
-      video.removeEventListener("seeked", unlockRewind);
       video.removeEventListener("loadeddata", markReady);
       video.removeEventListener("canplay", markReady);
     };
   }, []);
 
+  /**
+   * Clip real: pe mobil/desktop redăm video-ul normal (1x, loop) în actul orbital.
+   * Fără seek / playbackRate legat de scroll — pe iOS astea inversau și decalau cadrele.
+   * Scroll-ul mișcă doar camera 3D.
+   */
   useMotionValueEvent(smooth, "change", (v) => {
     setProgressPct(Math.round(v * 100));
-    const span = ORBITAL_180.scrubTo - ORBITAL_180.scrubFrom;
-    targetScrub.current = Math.min(
-      1,
-      Math.max(0, (v - ORBITAL_180.scrubFrom) / span),
-    );
-  });
 
-  /**
-   * Sync tip filmare: pe scroll înainte lăsăm decoder-ul să ruleze frame-uri
-   * (play + playbackRate), nu seek — deci nu se mai „framează”.
-   * Seek doar când dai înapoi (inevitabil).
-   */
-  useEffect(() => {
-    let alive = true;
-    let raf = 0;
+    const video = videoRef.current;
+    if (!video || !videoReady) return;
 
-    const tick = () => {
-      if (!alive) return;
-      const video = videoRef.current;
+    const inOrbital = v >= 0.16 && v <= 0.7;
 
-      if (
-        video &&
-        videoReady &&
-        Number.isFinite(video.duration) &&
-        video.duration > 0.2
-      ) {
-        const end = Math.max(0.05, video.duration - 0.05);
-        const want = targetScrub.current * end;
-        const cur = video.currentTime;
-        const diff = want - cur;
-
-        // În afara actului orbital — pauză liniștită
-        if (targetScrub.current <= 0.001) {
-          if (!video.paused) video.pause();
-          video.playbackRate = 1;
-        } else if (diff > 0.045 && !rewindLock.current) {
-          // Înapoi față de target: redăm înainte ca pe film
-          const rate = Math.min(2.2, Math.max(0.55, 0.7 + diff * 1.8));
-          video.playbackRate = rate;
-          if (video.paused) {
-            const p = video.play();
-            if (p) p.catch(() => {});
-          }
-          // Dacă am trecut ușor peste, frânăm
-          if (cur > want + 0.03 && !video.paused) {
-            video.pause();
-          }
-        } else if (diff < -0.18 && !rewindLock.current) {
-          // Scroll înapoi — un singur seek rar (nu la fiecare frame)
-          rewindLock.current = true;
-          video.pause();
-          video.playbackRate = 1;
-          try {
-            video.currentTime = Math.max(0, want);
-          } catch {
-            rewindLock.current = false;
-          }
-          window.clearTimeout(rewindTimeout.current);
-          rewindTimeout.current = window.setTimeout(() => {
-            rewindLock.current = false;
-          }, 220);
-        } else if (Math.abs(diff) <= 0.045) {
-          // Pe cadru — pauză, fără seek (păstrează frame-ul curent din film)
-          if (!video.paused) video.pause();
-          video.playbackRate = 1;
-        }
+    if (inOrbital && !orbitalPlaying.current) {
+      orbitalPlaying.current = true;
+      video.playbackRate = 1;
+      try {
+        if (video.currentTime > 0.3) video.currentTime = 0;
+      } catch {
+        /* ignore */
       }
-
-      raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-    return () => {
-      alive = false;
-      cancelAnimationFrame(raf);
-      window.clearTimeout(rewindTimeout.current);
-    };
-  }, [videoReady]);
+      const p = video.play();
+      if (p) p.catch(() => {});
+    } else if (!inOrbital && orbitalPlaying.current) {
+      orbitalPlaying.current = false;
+      video.pause();
+      try {
+        video.currentTime = 0;
+      } catch {
+        /* ignore */
+      }
+    }
+  });
 
   /* ── Act 1 · Door 0% → 22% ─────────────────────────────── */
   const doorRotate = useTransform(smooth, [0, 0.18], [0, -95]);
@@ -241,9 +191,9 @@ export default function InfiniteScrollJourney({
     [0.12, 0.18, 0.66, 0.78],
     [0, 1, 1, 0],
   );
-  /** Cameră orbitală cu ease sinusoidal — mișcare de film, nu liniară „robotică”. */
+  /** Cameră ușoară pe mobil (rotație mare părea „inversată”); pe desktop mai expresivă. */
   const orbitalRotateY = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 14 : 22;
+    const amp = compactRef.current ? 6 : 16;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
     if (v <= from) return -amp;
@@ -253,7 +203,7 @@ export default function InfiniteScrollJourney({
     return -amp + eased * (amp * 2);
   });
   const orbitalX = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 8 : 14;
+    const amp = compactRef.current ? 4 : 12;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
     if (v <= from) return -amp;
@@ -267,7 +217,7 @@ export default function InfiniteScrollJourney({
     const to = ORBITAL_180.scrubTo;
     if (v <= from || v >= to) return 0;
     const t = (v - from) / (to - from);
-    return Math.sin(t * Math.PI) * (compactRef.current ? -6 : -10);
+    return Math.sin(t * Math.PI) * (compactRef.current ? -4 : -8);
   });
   const orbitalTitleOpacity = useTransform(
     smooth,

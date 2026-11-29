@@ -67,11 +67,9 @@ function usePointerWhenVisible(opacity: MotionValue<number>, threshold = 0.04) {
   return useTransform(opacity, (o) => (o > threshold ? "auto" : "none"));
 }
 
+/** false pe SSR + primul paint client — evită hydration mismatch pe transform. */
 function useIsCompact() {
-  const [compact, setCompact] = useState(() => {
-    if (typeof window === "undefined") return true; // SSR: prefer mobile-safe caps
-    return window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
-  });
+  const [compact, setCompact] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px), (pointer: coarse)");
     const sync = () => setCompact(mq.matches);
@@ -150,6 +148,7 @@ export default function InfiniteScrollJourney({
     [0.12, 0.18, 0.58, 0.7],
     [0, 1, 1, 0],
   );
+  /** Amplitudini fixe la mount — compact se aplică doar după hydration via ref updates on scroll. */
   const orbitalRotateY = useTransform(smooth, (v) => {
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
@@ -351,6 +350,7 @@ export default function InfiniteScrollJourney({
         >
           <motion.div
             className="relative h-[min(62dvh,28rem)] w-[min(86vw,20rem)] overflow-hidden bg-[#1a1512] [transform-style:preserve-3d] sm:h-[min(68dvh,32rem)] sm:w-[min(88vw,22rem)] md:h-[min(72dvh,36rem)] md:w-[min(90vw,24rem)]"
+            suppressHydrationWarning
             style={{
               rotateY: orbitalRotateY,
               x: orbitalX,

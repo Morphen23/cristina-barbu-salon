@@ -14,7 +14,7 @@ export default function HomeBookingSection({
   return (
     <section
       id="programare"
-      className="scroll-mt-24 border-t border-espresso/10 bg-espresso px-4 py-20 text-ivory sm:px-8 sm:py-28 md:px-10"
+      className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top))] border-t border-espresso/10 bg-espresso px-4 py-16 text-ivory sm:px-8 sm:py-28 md:px-10"
     >
       <div className="mx-auto max-w-6xl">
         <div className="grid gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(280px,360px)] lg:gap-16">

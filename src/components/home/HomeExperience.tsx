@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import HomeBookingSection from "@/components/home/HomeBookingSection";
 import InfiniteScrollJourney from "@/components/home/InfiniteScrollJourney";
 import MonumentalFooter from "@/components/home/MonumentalFooter";
@@ -8,6 +8,12 @@ import SignatureFan from "@/components/home/SignatureFan";
 
 export default function HomeExperience() {
   const [presetService, setPresetService] = useState<string | undefined>();
+
+  /** Ecran inițial: negru pur #090807 — fără ivory/grain pe body. */
+  useEffect(() => {
+    document.documentElement.classList.add("home-void");
+    return () => document.documentElement.classList.remove("home-void");
+  }, []);
 
   const scrollToBooking = useCallback(() => {
     document.getElementById("programare")?.scrollIntoView({

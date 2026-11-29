@@ -1,3 +1,4 @@
+import BrandMonogram from "@/components/BrandMonogram";
 import { salon } from "@/lib/config";
 import { navLinks } from "@/lib/nav";
 import Link from "next/link";
@@ -7,12 +8,8 @@ export default function Footer() {
     <footer className="mt-auto border-t border-espresso/10 bg-background-subtle pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-6xl flex-col gap-10 px-5 py-12 sm:px-8 sm:py-16 md:flex-row md:items-start md:justify-between md:px-10 md:py-20">
         <div className="min-w-0 max-w-md">
-          <p className="font-display text-2xl text-espresso sm:text-3xl">
-            {salon.name}
-          </p>
-          <p className="mt-1 text-sm tracking-wide text-espresso/55">
-            {salon.byline}
-          </p>
+          <BrandMonogram size="lg" tone="light" align="start" className="md:hidden" />
+          <BrandMonogram size="xl" tone="light" align="start" className="hidden md:block" />
           <p className="mt-5 text-sm leading-relaxed text-espresso/60">
             {salon.description}
           </p>

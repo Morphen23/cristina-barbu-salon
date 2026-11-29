@@ -43,17 +43,29 @@ export default function MobileNav() {
   }, [pathname]);
 
   useEffect(() => {
-    if (open) {
-      document.body.classList.add("mobile-menu-open");
-      document.body.style.overflow = "hidden";
-    } else {
+    if (!open) {
       document.body.classList.remove("mobile-menu-open");
       document.body.style.overflow = "";
+      document.body.style.position = "";
+      document.body.style.top = "";
+      document.body.style.width = "";
+      return;
     }
+
+    const scrollY = window.scrollY;
+    document.body.classList.add("mobile-menu-open");
+    document.body.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollY}px`;
+    document.body.style.width = "100%";
 
     return () => {
       document.body.classList.remove("mobile-menu-open");
       document.body.style.overflow = "";
+      document.body.style.position = "";
+      document.body.style.top = "";
+      document.body.style.width = "";
+      window.scrollTo(0, scrollY);
     };
   }, [open]);
 
@@ -63,6 +75,7 @@ export default function MobileNav() {
     open && mounted
       ? createPortal(
           <div
+            id="mobile-nav-panel"
             className="fixed inset-0 z-[1000] flex flex-col bg-background md:hidden"
             role="dialog"
             aria-modal="true"

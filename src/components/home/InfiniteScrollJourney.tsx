@@ -9,28 +9,32 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import BrandMonogram from "@/components/BrandMonogram";
 import MagneticBookButton from "@/components/home/MagneticBookButton";
 import MacroHairStrand from "@/components/home/MacroHairStrand";
 import OrbitalFrameSequence from "@/components/home/OrbitalFrameSequence";
 import SalonDoor from "@/components/home/SalonDoor";
-import { salon } from "@/lib/config";
+import {
+  clearPortalProgress,
+  resetPortalProgressForHome,
+  setPortalProgress,
+} from "@/lib/portal-progress";
 
 type InfiniteScrollJourneyProps = {
   onSkipToServices: () => void;
 };
 
-/**
- * Orbită 180° din multe cadre JPG (scroll scrub).
- * Cadrele: /public/images/orbital-frames/frame-001…048.jpg
- */
+/** Orbită 360° din cadre WebP (scroll scrub). */
 export const ORBITAL_180 = {
   poster: "/images/orbital-frames/frame-001.webp",
-  /** Interval de scroll unde treci prin toate cadrele (down = înainte, up = înapoi) */
-  scrubFrom: 0.16,
+  /** Act 2: 18% → 58% */
+  scrubFrom: 0.18,
   scrubTo: 0.58,
 } as const;
 
-const gpu = { willChange: "transform, opacity" } as const;
+/** Doar opacity — willChange:transform îngheață layer-ul ca bitmap și pixelează la zoom. */
+const gpuOpacity = { willChange: "opacity" } as const;
+const VOID = "#090807";
 
 const HOTSPOTS = [
   {
@@ -64,7 +68,10 @@ function usePointerWhenVisible(opacity: MotionValue<number>, threshold = 0.04) {
 }
 
 function useIsCompact() {
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(() => {
+    if (typeof window === "undefined") return true; // SSR: prefer mobile-safe caps
+    return window.matchMedia("(max-width: 768px), (pointer: coarse)").matches;
+  });
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 768px), (pointer: coarse)");
     const sync = () => setCompact(mq.matches);
@@ -89,20 +96,24 @@ export default function InfiniteScrollJourney({
     offset: ["start start", "end end"],
   });
 
-  /** Spring strâns — urmează scroll-ul, scrub-ul pe canvas face lerp între cadre. */
   const smooth = useSpring(scrollYProgress, {
-    stiffness: 160,
-    damping: 32,
-    mass: 0.28,
+    stiffness: compact ? 220 : 160,
+    damping: compact ? 38 : 32,
+    mass: compact ? 0.22 : 0.28,
     restDelta: 0.0001,
     restSpeed: 0.0001,
   });
 
+  useEffect(() => {
+    resetPortalProgressForHome();
+    return () => clearPortalProgress();
+  }, []);
+
   useMotionValueEvent(smooth, "change", (v) => {
     setProgressPct(Math.round(v * 100));
+    setPortalProgress(v);
   });
 
-  /** 0→1 pe durata actului orbital — alimentează secvența de poze. */
   const frameProgress = useTransform(smooth, (v) => {
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
@@ -111,29 +122,38 @@ export default function InfiniteScrollJourney({
     return (v - from) / (to - from);
   });
 
-  /* ── Act 1 · Door 0% → 22% ─────────────────────────────── */
-  const doorRotate = useTransform(smooth, [0, 0.18], [0, -95]);
+  /* ── Act 1 · Door 0% → 22% · 4× oversample: 0.25 → 1.5 ─── */
+  const doorRotate = useTransform(smooth, [0, 0.22], [0, -95]);
   const doorScale = useTransform(smooth, (v) => {
-    const max = compactRef.current ? 3.4 : 5.2;
-    if (v <= 0.08) return 1;
-    if (v >= 0.22) return max;
-    return 1 + ((v - 0.08) / 0.14) * (max - 1);
+    /** Mobil 2× buffer: 0.25→0.72 ≈ 140→403px; desktop 4×: 0.25→1.5 */
+    const from = 0.25;
+    const to = compactRef.current ? 0.72 : 1.5;
+    if (v <= 0) return from;
+    if (v >= 0.22) return to;
+    return from + (v / 0.22) * (to - from);
   });
-  const doorOpacity = useTransform(smooth, [0.12, 0.22], [1, 0]);
-  const doorCopyOpacity = useTransform(smooth, [0, 0.1], [1, 0]);
-  const doorPe = usePointerWhenVisible(doorOpacity, 0.05);
+  const doorOpacity = useTransform(smooth, [0.14, 0.22], [1, 0]);
 
-  /* ── Act 2 · Orbital — rămâne vizibil până predă către macro ── */
+  /** Chrome UI (skip / progress) — după pragul ușii (≥22%). */
+  const chromeOpacity = useTransform(smooth, [0.22, 0.3], [0, 1]);
+  const chromePe = usePointerWhenVisible(chromeOpacity, 0.15);
+
+  /** Hero monogram — apare după ușă, apoi cedează orbitei. */
+  const heroMonoOpacity = useTransform(smooth, [0.2, 0.26, 0.34, 0.42], [0, 1, 1, 0]);
+
+  /** Halo ambiental — discret de la scroll=0, se intensifică ușor. */
+  const ambientOpacity = useTransform(smooth, [0, 0.1, 0.22], [0.55, 0.75, 0.35]);
+
+  /* ── Act 2 · Orbital 18% → 58% ─────────────────────────── */
   const orbitalOpacity = useTransform(
     smooth,
-    [0.12, 0.18, 0.66, 0.78],
+    [0.12, 0.18, 0.58, 0.7],
     [0, 1, 1, 0],
   );
-  /** Cameră discretă — rotația reală e în cadrele foto, nu pe video reverse. */
   const orbitalRotateY = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 3 : 7;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
+    const amp = compactRef.current ? 8 : 14;
     if (v <= from) return -amp;
     if (v >= to) return amp;
     const t = (v - from) / (to - from);
@@ -141,9 +161,9 @@ export default function InfiniteScrollJourney({
     return -amp + eased * (amp * 2);
   });
   const orbitalX = useTransform(smooth, (v) => {
-    const amp = compactRef.current ? 2 : 6;
     const from = ORBITAL_180.scrubFrom;
     const to = ORBITAL_180.scrubTo;
+    const amp = compactRef.current ? 3 : 8;
     if (v <= from) return -amp;
     if (v >= to) return amp;
     const t = (v - from) / (to - from);
@@ -155,28 +175,34 @@ export default function InfiniteScrollJourney({
     const to = ORBITAL_180.scrubTo;
     if (v <= from || v >= to) return 0;
     const t = (v - from) / (to - from);
-    return Math.sin(t * Math.PI) * (compactRef.current ? -3 : -5);
+    return Math.sin(t * Math.PI) * (compactRef.current ? -4 : -6);
   });
   const orbitalTitleOpacity = useTransform(
     smooth,
-    [0.18, 0.24, 0.5, 0.58],
+    [0.24, 0.32, 0.48, 0.56],
     [0, 1, 1, 0],
   );
 
-  /* ── Act 3 · Dive moderat (pe mobil nu zoom-uim în negru) ── */
+  /* ── Act 3 · Dive 52% → 72% · max 1.95 (claritate nativă) ─ */
   const diveScale = useTransform(smooth, (v) => {
-    const max = compactRef.current ? 2.1 : 3.1;
-    if (v <= 0.5) return 1;
-    if (v >= 0.7) return max;
-    return 1 + ((v - 0.5) / 0.2) * (max - 1);
+    const from = 1.1;
+    const to = compactRef.current ? 1.5 : 1.95;
+    if (v <= 0.52) return from;
+    if (v >= 0.72) return to;
+    return from + ((v - 0.52) / 0.2) * (to - from);
   });
 
-  /* ── Act 4 · Macro — overlap clar cu modelul ───────────── */
-  const macroOpacity = useTransform(smooth, [0.58, 0.7], [0, 1]);
-  const macroScale = useTransform(smooth, [0.6, 0.78], [0.94, 1]);
-  const hotspot1 = useTransform(smooth, [0.72, 0.78], [0, 1]);
-  const hotspot2 = useTransform(smooth, [0.78, 0.84], [0, 1]);
-  const hotspot3 = useTransform(smooth, [0.84, 0.9], [0, 1]);
+  /* ── Act 4 · Macro: crossfade când dive ≈ 1.65–1.95 ─────── */
+  const macroOpacity = useTransform(smooth, [0.62, 0.72], [0, 1]);
+  const macroScale = useTransform(smooth, (v) => {
+    const to = compactRef.current ? 1.12 : 1.22;
+    if (v <= 0.64) return 1;
+    if (v >= 0.82) return to;
+    return 1 + ((v - 0.64) / 0.18) * (to - 1);
+  });
+  const hotspot1 = useTransform(smooth, [0.74, 0.8], [0, 1]);
+  const hotspot2 = useTransform(smooth, [0.8, 0.86], [0, 1]);
+  const hotspot3 = useTransform(smooth, [0.86, 0.92], [0, 1]);
   const hotspotOpacities = [hotspot1, hotspot2, hotspot3];
   const hotspotY1 = useTransform(hotspot1, [0, 1], [12, 0]);
   const hotspotY2 = useTransform(hotspot2, [0, 1], [12, 0]);
@@ -191,19 +217,25 @@ export default function InfiniteScrollJourney({
     <section
       id="top"
       ref={containerRef}
-      className="relative z-0 h-[min(460vh,5200px)] w-full bg-[#0D0B0A] max-md:h-[380vh]"
+      className="relative z-0 h-[460dvh] w-full touch-pan-y max-md:h-[360dvh]"
+      style={{ background: VOID }}
       aria-label="Infinite Scroll Journey Color & Balayage"
     >
-      <div className="sticky top-0 left-0 h-[100dvh] w-full overflow-hidden bg-[#0D0B0A]">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-80"
+      <div
+        className="sticky top-0 left-0 h-[100dvh] overflow-hidden"
+        style={{ background: VOID }}
+      >
+        <motion.div
+          className="pointer-events-none absolute inset-0"
           aria-hidden
           style={{
+            opacity: ambientOpacity,
             background: `
-              radial-gradient(ellipse 55% 45% at 50% 42%, rgba(212,175,55,0.14), transparent 62%),
-              radial-gradient(ellipse 40% 30% at 70% 70%, rgba(200,169,126,0.08), transparent 55%),
-              #0D0B0A
+              radial-gradient(ellipse 55% 45% at 50% 42%, rgba(200,169,126,0.14), transparent 62%),
+              radial-gradient(ellipse 40% 30% at 70% 70%, rgba(200,169,126,0.07), transparent 55%),
+              ${VOID}
             `,
+            ...gpuOpacity,
           }}
         />
 
@@ -214,147 +246,169 @@ export default function InfiniteScrollJourney({
             opacity: macroOpacity,
             scale: macroScale,
             pointerEvents: macroPe,
-            ...gpu,
+            ...gpuOpacity,
           }}
         >
-          <div className="relative h-[min(72dvh,34rem)] w-[min(92vw,22rem)] max-md:h-[min(68dvh,30rem)]">
-            <MacroHairStrand className="h-full w-full" />
+          <div className="relative flex h-full w-full max-w-[26rem] flex-col items-center justify-center px-3 pb-16 max-md:px-2 max-md:pb-20 md:h-[min(72dvh,34rem)] md:w-[min(92vw,22rem)] md:pb-0">
+            <div className="relative h-[min(42dvh,18rem)] w-[min(72vw,16rem)] max-md:h-[min(38dvh,16rem)] md:h-full md:w-full">
+              <MacroHairStrand className="h-full w-full" />
 
-            <svg
-              className="pointer-events-none absolute inset-0 h-full w-full"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden
-            >
-              {HOTSPOTS.map((h, i) => (
-                <motion.line
-                  key={h.id}
-                  x1="50"
-                  y1={parseFloat(h.anchorY)}
-                  x2={h.x.startsWith("6") ? 68 : 32}
-                  y2={parseFloat(h.y) + 4}
-                  stroke="#D4AF37"
-                  strokeWidth="0.15"
-                  vectorEffect="non-scaling-stroke"
-                  style={{ opacity: hotspotOpacities[i], ...gpu }}
-                />
-              ))}
-            </svg>
-
-            {HOTSPOTS.map((h, i) => (
-              <motion.aside
-                key={h.id}
-                className={`absolute max-w-[10.5rem] sm:max-w-[14rem] ${
-                  h.x.startsWith("6")
-                    ? "right-[1%] text-right"
-                    : "left-[1%] text-left"
-                }`}
-                style={{
-                  top: h.y,
-                  opacity: hotspotOpacities[i],
-                  y: hotspotYs[i],
-                  ...gpu,
-                }}
+              <svg
+                className="pointer-events-none absolute inset-0 hidden h-full w-full md:block"
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                aria-hidden
               >
-                <p className="text-[0.5rem] uppercase tracking-[0.22em] text-[#D4AF37] sm:text-[0.55rem] sm:tracking-[0.28em]">
-                  {h.id} ·{" "}
-                  <span className="text-[#F5EFE6]/90">{h.title}</span>
-                </p>
-                <p className="mt-1.5 text-[0.65rem] leading-relaxed text-[#F5EFE6]/65 sm:mt-2 sm:text-xs">
-                  {h.body}
-                </p>
-              </motion.aside>
-            ))}
+                {HOTSPOTS.map((h, i) => (
+                  <motion.line
+                    key={h.id}
+                    x1="50"
+                    y1={parseFloat(h.anchorY)}
+                    x2={h.x.startsWith("6") ? 68 : 32}
+                    y2={parseFloat(h.y) + 4}
+                    stroke="#C8A97E"
+                    strokeWidth="0.15"
+                    vectorEffect="non-scaling-stroke"
+                    style={{ opacity: hotspotOpacities[i], ...gpuOpacity }}
+                  />
+                ))}
+              </svg>
+
+              {HOTSPOTS.map((h, i) => (
+                <motion.aside
+                  key={h.id}
+                  className={`absolute hidden max-w-[14rem] md:block ${
+                    h.x.startsWith("6")
+                      ? "right-[1%] text-right"
+                      : "left-[1%] text-left"
+                  }`}
+                  style={{
+                    top: h.y,
+                    opacity: hotspotOpacities[i],
+                    y: hotspotYs[i],
+                    ...gpuOpacity,
+                  }}
+                >
+                  <p className="text-[0.55rem] uppercase tracking-[0.22em] text-[#C8A97E]">
+                    {h.id} ·{" "}
+                    <span className="text-[#F5EFE6]/90">{h.title}</span>
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#F5EFE6]/65">
+                    {h.body}
+                  </p>
+                </motion.aside>
+              ))}
+            </div>
+
+            {/* Hotspots stacked pe mobil — lizibile */}
+            <div className="mt-3 w-full max-w-sm space-y-1.5 overflow-y-auto px-1 max-md:max-h-[28dvh] md:hidden">
+              {HOTSPOTS.map((h, i) => (
+                <motion.div
+                  key={`m-${h.id}`}
+                  style={{ opacity: hotspotOpacities[i], ...gpuOpacity }}
+                  className="border-l border-[#C8A97E]/50 pl-2.5"
+                >
+                  <p className="text-[0.6rem] uppercase tracking-[0.14em] text-[#C8A97E]">
+                    {h.id} · {h.title}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-[0.65rem] leading-snug text-[#F5EFE6]/70">
+                    {h.body}
+                  </p>
+                </motion.div>
+              ))}
+            </div>
           </div>
 
           <motion.div
-            className="absolute inset-x-0 bottom-[max(5.5rem,env(safe-area-inset-bottom))] z-20 flex justify-center px-4"
+            className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 flex justify-center px-4 max-md:bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-[max(5.5rem,env(safe-area-inset-bottom))]"
             style={{
               opacity: ctaOpacity,
               y: ctaY,
               pointerEvents: ctaPe,
-              ...gpu,
+              ...gpuOpacity,
             }}
           >
             <MagneticBookButton
               onClick={onSkipToServices}
-              className="btn-premium border border-[#D4AF37] bg-[#D4AF37] px-8 py-4 text-[0.65rem] uppercase tracking-[0.2em] text-[#120F0D] shadow-[0_20px_50px_rgba(212,175,55,0.25)]"
+              className="btn-premium min-h-11 max-w-[min(100%,20rem)] border border-[#C8A97E] bg-[#C8A97E] px-5 py-3.5 text-[0.6rem] uppercase tracking-[0.16em] text-[#120F0D] shadow-[0_20px_50px_rgba(200,169,126,0.25)] sm:max-w-none sm:px-8 sm:text-[0.65rem] sm:tracking-[0.2em]"
             >
-              Descoperă Serviciile &amp; Prețurile ↓
+              <span className="md:hidden">Vezi serviciile ↓</span>
+              <span className="hidden md:inline">
+                Descoperă Serviciile &amp; Prețurile ↓
+              </span>
             </MagneticBookButton>
           </motion.div>
         </motion.div>
 
-        {/* ═══ ACT 2+3 · Orbital + dive ═══ */}
+        {/* ═══ ACT 2+3 · Orbital + dive (fără willChange:transform pe foto) ═══ */}
         <motion.div
           className="absolute inset-0 z-[18] flex items-center justify-center [perspective:1200px]"
           style={{
             opacity: orbitalOpacity,
             pointerEvents: "none",
-            ...gpu,
+            ...gpuOpacity,
           }}
         >
           <motion.div
-            className="relative h-[min(72dvh,36rem)] w-[min(90vw,24rem)] overflow-hidden bg-[#1a1512] [transform-style:preserve-3d] max-md:h-[min(68dvh,32rem)]"
+            className="relative h-[min(62dvh,28rem)] w-[min(86vw,20rem)] overflow-hidden bg-[#1a1512] [transform-style:preserve-3d] sm:h-[min(68dvh,32rem)] sm:w-[min(88vw,22rem)] md:h-[min(72dvh,36rem)] md:w-[min(90vw,24rem)]"
             style={{
               rotateY: orbitalRotateY,
               x: orbitalX,
               y: orbitalY,
               scale: diveScale,
               transformOrigin: "50% 38%",
-              ...gpu,
             }}
           >
             <OrbitalFrameSequence progress={frameProgress} />
           </motion.div>
 
           <motion.p
-            className="pointer-events-none absolute left-4 top-[calc(5.5rem+env(safe-area-inset-top))] max-w-[12rem] text-[0.52rem] uppercase tracking-[0.24em] text-[#D4AF37]/90 sm:left-8 sm:max-w-[14rem] sm:text-[0.6rem] sm:tracking-[0.28em]"
-            style={{ opacity: orbitalTitleOpacity, ...gpu }}
+            className="pointer-events-none absolute left-3 top-[calc(4.75rem+env(safe-area-inset-top))] max-w-[10rem] text-[0.5rem] uppercase tracking-[0.18em] text-[#C8A97E]/90 sm:left-8 sm:max-w-[14rem] sm:text-[0.6rem] sm:tracking-[0.28em]"
+            style={{ opacity: orbitalTitleOpacity, ...gpuOpacity }}
           >
-            Dimensiune 180° · Tehnica Color &amp; Balayage
+            Dimensiune 360° · Color &amp; Balayage
           </motion.p>
         </motion.div>
 
-        {/* ═══ ACT 1 · Door ═══ */}
+        {/* Hero BrandMonogram — după pragul ușii */}
         <motion.div
-          className="absolute inset-0 z-[30] flex items-center justify-center [perspective:1400px]"
+          className="pointer-events-none absolute inset-0 z-[22] flex items-center justify-center px-4"
+          style={{ opacity: heroMonoOpacity, ...gpuOpacity }}
+          aria-hidden
+        >
+          <BrandMonogram size="md" tone="dark" className="md:hidden" />
+          <BrandMonogram size="lg" tone="dark" className="hidden md:block" />
+        </motion.div>
+
+        {/* ═══ ACT 1 · Door — pointer-events none (nu blochează scroll-ul) ═══ */}
+        <motion.div
+          className="pointer-events-none absolute inset-0 z-[30] flex items-center justify-center [perspective:1400px]"
           style={{
             scale: doorScale,
             opacity: doorOpacity,
-            pointerEvents: doorPe,
             transformOrigin: "50% 50%",
-            ...gpu,
+            ...gpuOpacity,
           }}
         >
           <SalonDoor leafRotateY={doorRotate} />
         </motion.div>
 
+        {/* Chrome: doar după scroll ≥ 22% */}
         <motion.div
-          className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[32] px-6 pb-10 text-center sm:bottom-14"
-          style={{ opacity: doorCopyOpacity, ...gpu }}
+          className="absolute inset-x-0 bottom-0 z-[40] flex flex-col items-center gap-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]"
+          style={{
+            opacity: chromeOpacity,
+            pointerEvents: chromePe,
+            ...gpuOpacity,
+          }}
         >
-          <p className="text-[0.6rem] uppercase tracking-[0.32em] text-[#D4AF37]/90">
-            {salon.byline}
-          </p>
-          <h1 className="mt-3 font-display text-4xl text-[#FAF7F2] sm:text-5xl md:text-6xl">
-            Color &amp; Balayage
-          </h1>
-          <p className="mt-4 text-[0.58rem] uppercase tracking-[0.24em] text-[#FAF7F2]/45">
-            Scroll pentru a intra ↓
-          </p>
-        </motion.div>
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[40] flex flex-col items-center gap-3 pb-[max(0.85rem,env(safe-area-inset-bottom))]">
-          <div className="pointer-events-auto">
-            <button
-              type="button"
-              onClick={onSkipToServices}
-              className="border border-[#D4AF37]/35 bg-[#0D0B0A]/55 px-3 py-1.5 text-[0.55rem] uppercase tracking-[0.18em] text-[#D4AF37] transition-colors hover:border-[#D4AF37] sm:text-[0.58rem]"
-            >
-              Sari la servicii ↓
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onSkipToServices}
+            className="touch-manipulation min-h-11 border border-[#C8A97E]/35 bg-[#090807]/70 px-4 py-3 text-[0.58rem] uppercase tracking-[0.16em] text-[#C8A97E] transition-colors hover:border-[#C8A97E] sm:text-[0.6rem]"
+          >
+            Sari la servicii ↓
+          </button>
           <div
             className="h-[2px] w-[min(42vw,12rem)] overflow-hidden bg-[#F5EFE6]/12"
             role="progressbar"
@@ -364,11 +418,11 @@ export default function InfiniteScrollJourney({
             aria-label="Progres journey"
           >
             <div
-              className="h-full origin-left bg-[#D4AF37]"
+              className="h-full origin-left bg-[#C8A97E]"
               style={{ width: `${progressPct}%` }}
             />
           </div>
-        </div>
+        </motion.div>
       </div>
     </section>
   );

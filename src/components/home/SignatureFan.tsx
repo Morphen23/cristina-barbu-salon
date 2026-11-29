@@ -7,9 +7,21 @@ import {
   useInView,
 } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ServiceCinemaStage from "@/components/home/ServiceCinemaStage";
 import { signaturePillars, type SignaturePillar } from "@/lib/config";
+
+function useIsMobileLayout() {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 768px)");
+    const sync = () => setMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return mobile;
+}
 
 type SignatureFanProps = {
   onSelectService: (serviceId: string) => void;
@@ -23,6 +35,7 @@ function FanCard({
   hovered,
   dimmed,
   layoutId,
+  mobile,
   onHover,
   onLeave,
   onOpen,
@@ -32,6 +45,7 @@ function FanCard({
   hovered: boolean;
   dimmed: boolean;
   layoutId?: string;
+  mobile: boolean;
   onHover: () => void;
   onLeave: () => void;
   onOpen: () => void;
@@ -40,18 +54,18 @@ function FanCard({
     <motion.button
       type="button"
       layoutId={layoutId}
-      onMouseEnter={onHover}
-      onMouseLeave={onLeave}
-      onFocus={onHover}
-      onBlur={onLeave}
+      onMouseEnter={mobile ? undefined : onHover}
+      onMouseLeave={mobile ? undefined : onLeave}
+      onFocus={mobile ? undefined : onHover}
+      onBlur={mobile ? undefined : onLeave}
       onClick={onOpen}
-      className="group relative w-full max-w-[16.5rem] cursor-pointer border border-espresso/10 bg-ivory/90 p-5 text-left shadow-[0_18px_50px_rgba(20,17,15,0.08)] backdrop-blur-sm sm:p-6 md:w-[15.5rem] lg:w-[16.5rem]"
+      className="group relative w-full max-w-[16.5rem] cursor-pointer touch-manipulation border border-espresso/10 bg-ivory/90 p-5 text-left shadow-[0_18px_50px_rgba(20,17,15,0.08)] backdrop-blur-sm sm:p-6 md:w-[15.5rem] lg:w-[16.5rem]"
       style={{ transformOrigin: "50% 100%" }}
       animate={{
-        rotate: hovered ? 0 : pillar.desktopRotate,
-        y: hovered ? -18 : 0,
-        opacity: dimmed ? 0.55 : 1,
-        filter: dimmed ? "blur(1px)" : "blur(0px)",
+        rotate: mobile ? 0 : hovered ? 0 : pillar.desktopRotate,
+        y: mobile ? 0 : hovered ? -18 : 0,
+        opacity: dimmed ? (mobile ? 0.72 : 0.55) : 1,
+        filter: mobile ? "none" : dimmed ? "blur(1px)" : "blur(0px)",
         borderColor: hovered
           ? "rgba(200, 169, 126, 0.65)"
           : "rgba(20, 17, 15, 0.1)",
@@ -91,6 +105,7 @@ function FanCard({
 export default function SignatureFan({ onSelectService }: SignatureFanProps) {
   const ref = useRef<HTMLElement>(null);
   const inView = useInView(ref, { once: true, margin: "-10% 0px" });
+  const mobile = useIsMobileLayout();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [layoutSourceId, setLayoutSourceId] = useState<string | null>(null);
@@ -154,16 +169,22 @@ export default function SignatureFan({ onSelectService }: SignatureFanProps) {
           <p className="text-[0.62rem] uppercase tracking-[0.34em] text-champagne">
             Semnături Color &amp; Balayage
           </p>
-          <h2 className="mt-4 font-display text-4xl text-espresso sm:text-5xl md:text-6xl">
+          <h2 className="mt-4 font-display text-3xl leading-tight text-espresso sm:text-5xl md:text-6xl">
             Patru Semnături. Un Singur Stil.
           </h2>
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-espresso/65 sm:text-base">
-            Evantai editorial — treci peste o disciplină, lumina se schimbă. Click
-            pentru scena cinematică: before &amp; after, ritual și rezervare.
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-espresso/65 sm:mt-5 sm:text-base">
+            <span className="md:hidden">
+              Alege o disciplină pentru before &amp; after, ritual și rezervare.
+            </span>
+            <span className="hidden md:inline">
+              Evantai editorial — treci peste o disciplină, lumina se schimbă.
+              Click pentru scena cinematică: before &amp; after, ritual și
+              rezervare.
+            </span>
           </p>
         </motion.div>
 
-        <div className="relative mx-auto mt-14 flex max-w-6xl flex-col items-center gap-5 md:mt-20 md:flex-row md:items-end md:justify-center md:gap-3 lg:gap-5">
+        <div className="relative mx-auto mt-10 flex max-w-6xl flex-col items-center gap-4 sm:mt-14 sm:gap-5 md:mt-20 md:flex-row md:items-end md:justify-center md:gap-3 lg:gap-5">
           {signaturePillars.map((pillar, index) => {
             const isSource = layoutSourceId === pillar.id && Boolean(openId);
 
@@ -196,6 +217,7 @@ export default function SignatureFan({ onSelectService }: SignatureFanProps) {
                     index={index}
                     hovered={hoveredId === pillar.id}
                     dimmed={Boolean(hoveredId && hoveredId !== pillar.id)}
+                    mobile={mobile}
                     layoutId={
                       !openId ? `service-stage-${pillar.id}` : undefined
                     }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import BrandMonogram from "@/components/BrandMonogram";
 import { salon } from "@/lib/config";
 
 type PortalInteriorContentProps = {
@@ -30,16 +31,8 @@ export default function PortalInteriorContent({ onBook }: PortalInteriorContentP
         }}
       />
 
-      <div className="relative z-10 mx-auto max-w-3xl text-center">
-        <p className="text-[0.62rem] uppercase tracking-[0.4em] text-champagne">
-          Color &amp; Balayage · București
-        </p>
-        <h2 className="mt-4 font-display text-[clamp(2rem,5.5vw,3.75rem)] leading-[1.06] text-espresso">
-          {salon.name}
-        </h2>
-        <p className="mt-2 text-sm uppercase tracking-[0.22em] text-espresso/55">
-          {salon.byline}
-        </p>
+      <div className="relative z-10 mx-auto flex max-w-3xl flex-col items-center text-center">
+        <BrandMonogram size="lg" tone="light" />
         <p className="mx-auto mt-6 max-w-lg text-sm leading-relaxed text-espresso/70 sm:text-base">
           {salon.description}
         </p>

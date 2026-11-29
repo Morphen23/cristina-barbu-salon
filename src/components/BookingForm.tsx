@@ -519,13 +519,21 @@ export default function BookingForm({
       </div>
 
       {step !== "contact" && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mt-10 md:border-0 md:bg-transparent md:px-0 md:py-0">
+        <div
+          className={`fixed inset-x-0 bottom-0 z-40 border-t px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:static md:mt-10 md:border-0 md:bg-transparent md:px-0 md:py-0 ${
+            variant === "luxury"
+              ? "border-white/10 bg-[#14110f]/95 backdrop-blur-md"
+              : "border-border bg-background"
+          }`}
+        >
           <div className="mx-auto flex max-w-5xl items-center gap-3">
             {stepIndex > 0 ? (
               <button
                 type="button"
                 onClick={goBack}
-                className="shrink-0 py-3 text-[0.6rem] uppercase tracking-[0.16em] text-muted sm:text-[0.65rem]"
+                className={`touch-manipulation min-h-11 shrink-0 px-2 py-3 text-[0.6rem] uppercase tracking-[0.16em] sm:text-[0.65rem] ${
+                  variant === "luxury" ? "text-ivory/70" : "text-muted"
+                }`}
               >
                 ← Înapoi
               </button>
@@ -536,7 +544,7 @@ export default function BookingForm({
               type="button"
               onClick={goNext}
               disabled={!canContinue()}
-              className="btn-premium min-h-[48px] flex-1 border border-foreground bg-foreground py-3.5 text-[0.65rem] uppercase tracking-[0.18em] text-background disabled:cursor-not-allowed disabled:opacity-40 md:flex-none md:px-10"
+              className="btn-premium min-h-[48px] flex-1 touch-manipulation border border-foreground bg-foreground py-3.5 text-[0.65rem] uppercase tracking-[0.18em] text-background disabled:cursor-not-allowed disabled:opacity-40 md:flex-none md:px-10"
             >
               Continuă →
             </button>
@@ -549,7 +557,7 @@ export default function BookingForm({
           <button
             type="button"
             onClick={goBack}
-            className="py-2 text-[0.6rem] uppercase tracking-[0.16em] text-muted sm:text-[0.65rem]"
+            className="touch-manipulation min-h-11 px-1 py-3 text-[0.6rem] uppercase tracking-[0.16em] text-muted sm:text-[0.65rem]"
           >
             ← Înapoi la programare
           </button>

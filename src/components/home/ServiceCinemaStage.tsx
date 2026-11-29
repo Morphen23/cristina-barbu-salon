@@ -193,7 +193,7 @@ export default function ServiceCinemaStage({
 
   return (
     <motion.div
-      className="fixed inset-0 z-[80] flex items-stretch justify-center bg-[#120F0D]/92 p-3 sm:p-5 md:p-8"
+      className="fixed inset-0 z-[110] flex items-stretch justify-center bg-[#120F0D]/92 p-3 sm:p-5 md:p-8"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -224,7 +224,7 @@ export default function ServiceCinemaStage({
           <button
             type="button"
             onClick={onClose}
-            className="text-[0.62rem] uppercase tracking-[0.18em] text-[#F5EFE6]/70 transition-colors hover:text-[#D4AF37]"
+            className="touch-manipulation flex min-h-11 min-w-11 items-center justify-center text-[0.62rem] uppercase tracking-[0.18em] text-[#F5EFE6]/70 transition-colors hover:text-[#D4AF37]"
           >
             Închide ✕
           </button>
@@ -243,21 +243,21 @@ export default function ServiceCinemaStage({
           </AnimatePresence>
         </div>
 
-        <footer className="relative z-10 flex flex-col gap-3 border-t border-[#D4AF37]/15 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <footer className="relative z-10 flex flex-col gap-1 border-t border-[#D4AF37]/15 px-4 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
           <button
             type="button"
             onClick={() => go(-1)}
-            className="text-left text-[0.62rem] uppercase tracking-[0.16em] text-[#F5EFE6]/65 transition-colors hover:text-[#D4AF37]"
+            className="touch-manipulation min-h-11 w-full text-left text-[0.62rem] uppercase tracking-[0.16em] text-[#F5EFE6]/65 transition-colors hover:text-[#D4AF37] sm:w-auto"
           >
             ← Anteriorul
           </button>
-          <p className="text-center text-[0.55rem] uppercase tracking-[0.22em] text-[#D4AF37]/55">
+          <p className="py-1 text-center text-[0.55rem] uppercase tracking-[0.22em] text-[#D4AF37]/55 sm:py-0">
             {safeIndex + 1} / {signaturePillars.length}
           </p>
           <button
             type="button"
             onClick={() => go(1)}
-            className="text-right text-[0.62rem] uppercase tracking-[0.16em] text-[#F5EFE6]/65 transition-colors hover:text-[#D4AF37]"
+            className="touch-manipulation min-h-11 w-full text-right text-[0.62rem] uppercase tracking-[0.16em] text-[#F5EFE6]/65 transition-colors hover:text-[#D4AF37] sm:w-auto"
           >
             Următorul →
           </button>

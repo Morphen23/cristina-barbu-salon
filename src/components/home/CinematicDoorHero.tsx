@@ -7,7 +7,7 @@ import {
   useTransform,
 } from "framer-motion";
 import { useRef } from "react";
-import { salon } from "@/lib/config";
+import BrandMonogram from "@/components/BrandMonogram";
 import PortalInteriorContent from "@/components/home/PortalInteriorContent";
 import SalonDoor from "@/components/home/SalonDoor";
 
@@ -79,15 +79,10 @@ export default function CinematicDoorHero({ onSkipToBooking }: CinematicDoorHero
         </motion.div>
 
         <motion.div
-          className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[30] px-6 pb-8 text-center sm:bottom-12"
+          className="pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-[30] flex justify-center px-6 pb-8 sm:bottom-12"
           style={{ opacity: heroCopyOpacity, ...gpuLayerStyle }}
         >
-          <p className="text-[0.6rem] uppercase tracking-[0.32em] text-champagne/90">
-            {salon.byline}
-          </p>
-          <h1 className="mt-3 font-display text-4xl text-[#FAF7F2] sm:text-5xl md:text-6xl">
-            Color &amp; Balayage
-          </h1>
+          <BrandMonogram size="lg" tone="dark" />
         </motion.div>
 
         <button

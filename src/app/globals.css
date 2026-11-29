@@ -26,6 +26,7 @@
   --duration-hover: 0.5s;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
+  --font-couture: "Cormorant Garamond", "Playfair Display", Georgia, serif;
 }
 
 @theme inline {
@@ -43,6 +44,7 @@
   --color-accent-soft: var(--accent-soft);
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
+  --font-couture: "Cormorant Garamond", "Playfair Display", Georgia, serif;
 }
 
 @keyframes soft-fade-in {
@@ -180,6 +182,17 @@ body.mobile-menu-open footer {
 .site-shell {
   position: relative;
   z-index: 1;
+}
+
+/* Homepage scroll=0: ecran negru pur + ușă */
+html.home-void,
+html.home-void body {
+  background: #090807;
+}
+
+html.home-void body::before,
+html.home-void body::after {
+  opacity: 0;
 }
 
 .gold-rule {
@@ -371,11 +384,25 @@ h4 {
 }
 
 .btn-premium {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     transform var(--duration-hover) var(--ease-soft),
     filter var(--duration-hover) var(--ease-soft),
     opacity var(--duration-hover) var(--ease-soft);
   transform-origin: center;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  #servicii {
+    scroll-margin-top: calc(5rem + env(safe-area-inset-top));
+  }
 }
 
 .step-enter-forward {

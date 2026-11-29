@@ -370,14 +370,13 @@ export default function InfiniteScrollJourney({
           </motion.p>
         </motion.div>
 
-        {/* Hero BrandMonogram — după pragul ușii */}
+        {/* Hero BrandMonogram — o singură instanță (evită dublarea pe mobil) */}
         <motion.div
           className="pointer-events-none absolute inset-0 z-[22] flex items-center justify-center px-4"
           style={{ opacity: heroMonoOpacity, ...gpuOpacity }}
           aria-hidden
         >
-          <BrandMonogram size="md" tone="dark" className="md:hidden" />
-          <BrandMonogram size="lg" tone="dark" className="hidden md:block" />
+          <BrandMonogram size="md" tone="dark" className="mx-auto max-w-full md:scale-110" />
         </motion.div>
 
         {/* ═══ ACT 1 · Door — pointer-events none (nu blochează scroll-ul) ═══ */}
